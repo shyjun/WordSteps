@@ -7,19 +7,14 @@ import { renderDashboard } from './dashboard.js';
 import { renderDictionary } from './dictionary.js';
 import { renderWordList } from './word-list.js';
 import { renderWords } from './dictate-words.js';
+import { renderSentences } from './dictate-sentences.js';
 import { renderPlaceholder } from './placeholder.js';
 
 const STATIC_ROUTES = {
-  '/dashboard': { render: renderDashboard },
-  '/dictionary': { render: renderDictionary },
-  '/words': { render: renderWords },
-  '/sentences': {
-    render: renderPlaceholder,
-    meta: {
-      title: 'Dictate Sentences',      description: 'Simple sentences built only from vocabulary your child has learned.',
-      next: 'The template engine and its grammar tags will land here.',
-    },
-  },
+  '/dashboard': { render: renderDashboard, title: 'Home' },
+  '/dictionary': { render: renderDictionary, title: 'Dictionary' },
+  '/words': { render: renderWords, title: 'Dictate Words' },
+  '/sentences': { render: renderSentences, title: 'Dictate Sentences' },
   '/backup': {
     render: renderPlaceholder,
     meta: {
@@ -63,8 +58,13 @@ function markActiveNav(path) {
   const root = `/${path.split('/')[1] ?? ''}`;
   for (const link of document.querySelectorAll('.app-nav a')) {
     const target = link.getAttribute('href')?.replace(/^#/, '');
-    if (target === root) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
+    if (target === root) {
+      link.setAttribute('aria-current', 'page');
+      // The nav scrolls horizontally on phones; keep the current screen visible.
+      link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else {
+      link.removeAttribute('aria-current');
+    }
   }
 }
 
@@ -79,7 +79,10 @@ export function startRouter(view) {
     }
 
     const state = getState();
-    const title = route.title ? route.title(state) : route.meta?.title;
+    const title =
+      typeof route.title === 'function'
+        ? route.title(state)
+        : (route.title ?? route.meta?.title);
 
     markActiveNav(path);
     document.title = title ? `${title} · WordSteps` : 'WordSteps';

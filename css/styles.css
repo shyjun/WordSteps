@@ -172,6 +172,15 @@ a {
   font-weight: 600;
 }
 
+/* On phones the five destinations wrap onto a second row instead of hiding
+   any of them off the side of the screen. */
+@media (max-width: 560px) {
+  .nav-inner {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
 /* ------------------------------------------------------------------- layout */
 
 .app-main {
@@ -418,6 +427,10 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.65rem;
+}
+
+.page-head-row .button {
+  margin-left: auto;
 }
 
 .count-pill {
@@ -747,7 +760,7 @@ textarea.input {
 }
 
 .count-row .field {
-  max-width: 9rem;
+  max-width: 11rem;
 }
 
 .count-row .hint {
@@ -760,6 +773,10 @@ textarea.input {
   flex-wrap: wrap;
   gap: 0.6rem;
   width: 100%;
+}
+
+.button-row .button {
+  flex: 1 1 8rem;
 }
 
 .progress {
@@ -805,6 +822,31 @@ textarea.input {
   letter-spacing: 0.35em;
 }
 
+.sentence-display {
+  max-width: 40rem;
+  font-size: clamp(1.35rem, 5.2vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sentence-display.hidden {
+  color: var(--muted);
+  font-size: 2rem;
+  letter-spacing: 0.35em;
+}
+
+.missing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
 .exercise-nav {
   display: flex;
   gap: 0.6rem;
@@ -817,6 +859,7 @@ textarea.input {
 
 .exercise-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
 }

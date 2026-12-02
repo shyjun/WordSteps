@@ -16,7 +16,7 @@ Early development, built in phases (see [Roadmap](#roadmap)).
 - [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
 - [x] Phase 2 — dictionary screen (patterns, special words, tagging)
 - [x] Phase 3 — word dictation (pattern and all-words, reveal, progress)
-- [ ] Phase 4 — sentence dictation
+- [x] Phase 4 — sentence dictation (templates, grammar-safe slots)
 - [ ] Phase 5 — backup / restore screen, polish, release
 
 ## Features
@@ -24,7 +24,8 @@ Early development, built in phases (see [Roadmap](#roadmap)).
 | Area | What it does |
 | --- | --- |
 | Dictionary | Spelling-pattern groups (e.g. `ck`: duck, luck, clock) plus Special Words for names and one-offs |
-| Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous || Dictate Sentences | Simple, grammatically safe sentences built from the child's tagged vocabulary using templates |
+| Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous |
+| Dictate Sentences | Simple, grammatically safe sentences built from the child's tagged vocabulary using templates |
 | Backup / Restore | Export everything to `wordsteps-backup.json`; merge a file back in, reporting anything skipped |
 | Offline | Service worker precaches the app; IndexedDB holds the data |
 
@@ -52,6 +53,26 @@ Early development, built in phases (see [Roadmap](#roadmap)).
 - **Previous** and **Next** move without revealing the word again; **Restart**
   starts the same set from the beginning; **Finish** shows a summary. On a
   keyboard, ← and → move and Space reveals.
+
+## Using sentence dictation
+
+- Sentences are assembled from a fixed set of **grammatical templates**, never
+  free-generated. A word only fills a slot when its grammar tag — and, for
+  nouns, its kind — matches, so an animal cannot end up in a place slot.
+- Only **tagged** words are used. Untagged words are ignored rather than guessed
+  at. If the tagged vocabulary is too thin, the screen lists the kinds of words
+  to add (for example "a verb" or "a thing") instead of showing a poor exercise.
+- Small words (`the`, `is`, `in`, `can`, `has`, `I see`) come from the template.
+  That keeps the dictionary to vocabulary and avoids conjugation and article
+  mistakes: verbs are stored in their base form and only used after `can`.
+- Choose how many sentences; ask for more than the vocabulary can produce and
+  the exercise uses what is available. Sentences within one exercise are
+  distinct.
+- The sentence starts hidden. Tap **Reveal sentence**, read it aloud, then
+  **Hide sentence** while your child writes. **Another sentence** swaps the
+  current one for a different sentence from the same vocabulary.
+- **Previous**, **Next**, **Restart** and **Finish** work as in word dictation,
+  including the ← / → / Space shortcuts.
 
 ## Technology
 
@@ -165,6 +186,7 @@ js/
     schema.js         document shape, validation, migrations
     dictionary.js     pattern and word rules
     dictation.js      which words are available, random selection
+    sentences.js      grammatical templates and sentence generation
     backup.js         export, validate, merge
     util.js           ids, text normalisation
     config.js         version
@@ -177,6 +199,7 @@ js/
     dictionary.js     patterns overview (create, rename, delete)
     word-list.js      words inside a pattern, or Special Words
     dictate-words.js  word dictation setup, exercise and summary
+    dictate-sentences.js  sentence dictation setup, exercise and summary
     dialogs.js        native <dialog> forms and confirmations
     dom.js            tiny element helper
 tests/                node:test suites for core logic
@@ -191,7 +214,7 @@ can be tested without a browser.
 1. **Foundation** — shell, storage, schema, backup logic, tests. *(done)*
 2. **Dictionary** — patterns and special words: create, edit, delete, bulk add. *(done)*
 3. **Dictate words** — pattern and random modes, no repeats within an exercise. *(done)*
-4. **Dictate sentences** — constrained templates, "need more words" states.
+4. **Dictate sentences** — constrained templates, "need more words" states. *(done)*
 5. **Backup/restore UI**, accessibility and offline polish, v1.0.0.
 
 Deliberately out of scope for v1: sync, multiple child profiles, audio/TTS,

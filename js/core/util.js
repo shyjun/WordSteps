@@ -34,6 +34,13 @@ export function tidyText(text) {
     .replace(/\s+/g, ' ');
 }
 
+/** Uppercase the first character, leaving the rest alone. */
+export function capitalize(text) {
+  const value = String(text ?? '');
+  if (!value) return value;
+  return value[0].toUpperCase() + value.slice(1);
+}
+
 /** ISO timestamp for record bookkeeping. */
 export function nowIso() {
   return new Date().toISOString();
