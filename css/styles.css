@@ -930,6 +930,54 @@ textarea.input {
   display: none;
 }
 
+/* ------------------------------------------------------------------ backup */
+
+.visually-hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.file-picker {
+  cursor: pointer;
+  margin-top: 0.25rem;
+}
+
+.visually-hidden-input:focus-visible + .file-picker {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.report.notice {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.report.error {
+  border-color: color-mix(in srgb, #b3261e 35%, var(--border));
+}
+
+.report.ok {
+  border-color: color-mix(in srgb, #2e7d32 35%, var(--border));
+}
+
+.stat-grid-compact {
+  margin: 0.25rem 0;
+}
+
+.stat-grid-compact .stat {
+  padding: 0.65rem 0.75rem;
+}
+
+.stat-grid-compact .stat-value {
+  font-size: 1.35rem;
+}
+
 /* ------------------------------------------------------------------ footer */
 
 .app-footer {

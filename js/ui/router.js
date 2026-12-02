@@ -8,21 +8,14 @@ import { renderDictionary } from './dictionary.js';
 import { renderWordList } from './word-list.js';
 import { renderWords } from './dictate-words.js';
 import { renderSentences } from './dictate-sentences.js';
-import { renderPlaceholder } from './placeholder.js';
+import { renderBackup } from './backup.js';
 
 const STATIC_ROUTES = {
   '/dashboard': { render: renderDashboard, title: 'Home' },
   '/dictionary': { render: renderDictionary, title: 'Dictionary' },
   '/words': { render: renderWords, title: 'Dictate Words' },
   '/sentences': { render: renderSentences, title: 'Dictate Sentences' },
-  '/backup': {
-    render: renderPlaceholder,
-    meta: {
-      title: 'Backup / Restore',
-      description: 'Move your dictionary between devices with a plain JSON file.',
-      next: 'Export, validated import, and merge reporting will land here.',
-    },
-  },
+  '/backup': { render: renderBackup, title: 'Backup / Restore' },
 };
 
 export const DEFAULT_ROUTE = '/dashboard';

@@ -11,13 +11,14 @@ and storing everything locally. No accounts, no server, no cloud.
 
 ## Status
 
-Early development, built in phases (see [Roadmap](#roadmap)).
+**v1.0.0** — all planned v1 phases are complete. The app runs fully offline,
+stores data locally in the browser, and can export/merge backups as plain JSON.
 
 - [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
 - [x] Phase 2 — dictionary screen (patterns, special words, tagging)
 - [x] Phase 3 — word dictation (pattern and all-words, reveal, progress)
 - [x] Phase 4 — sentence dictation (templates, grammar-safe slots)
-- [ ] Phase 5 — backup / restore screen, polish, release
+- [x] Phase 5 — backup / restore screen, polish, v1.0.0
 
 ## Features
 
@@ -53,6 +54,20 @@ Early development, built in phases (see [Roadmap](#roadmap)).
 - **Previous** and **Next** move without revealing the word again; **Restart**
   starts the same set from the beginning; **Finish** shows a summary. On a
   keyboard, ← and → move and Space reveals.
+
+## Using backup / restore
+
+- **Export** downloads `wordsteps-backup.json`, a plain JSON file you can keep on
+  a USB drive, cloud folder, or send to another device. Export also records the
+  last backup date on this device.
+- **Restore / merge** validates the file first. If it is broken, not a WordSteps
+  backup, or from a newer schema version, it is rejected with a readable message.
+- Merge never overwrites existing data. Matching is by id, then by normalised
+  pattern name; duplicate words in the same list (ignoring case/whitespace) are
+  skipped.
+- Before anything is written, the app shows a dry-run report: how many patterns
+  and words will be added or skipped. You confirm to apply it, and the final
+  report lists anything skipped.
 
 ## Using sentence dictation
 
@@ -200,6 +215,7 @@ js/
     word-list.js      words inside a pattern, or Special Words
     dictate-words.js  word dictation setup, exercise and summary
     dictate-sentences.js  sentence dictation setup, exercise and summary
+    backup.js         export, dry-run merge, restore report
     dialogs.js        native <dialog> forms and confirmations
     dom.js            tiny element helper
 tests/                node:test suites for core logic
@@ -215,7 +231,7 @@ can be tested without a browser.
 2. **Dictionary** — patterns and special words: create, edit, delete, bulk add. *(done)*
 3. **Dictate words** — pattern and random modes, no repeats within an exercise. *(done)*
 4. **Dictate sentences** — constrained templates, "need more words" states. *(done)*
-5. **Backup/restore UI**, accessibility and offline polish, v1.0.0.
+5. **Backup/restore UI**, accessibility and offline polish, v1.0.0. *(done)*
 
 Deliberately out of scope for v1: sync, multiple child profiles, audio/TTS,
 statistics, games.
