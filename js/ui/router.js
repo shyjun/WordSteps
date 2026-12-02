@@ -6,24 +6,17 @@ import { getState, subscribe } from '../storage/store.js';
 import { renderDashboard } from './dashboard.js';
 import { renderDictionary } from './dictionary.js';
 import { renderWordList } from './word-list.js';
+import { renderWords } from './dictate-words.js';
 import { renderPlaceholder } from './placeholder.js';
 
 const STATIC_ROUTES = {
   '/dashboard': { render: renderDashboard },
   '/dictionary': { render: renderDictionary },
-  '/words': {
-    render: renderPlaceholder,
-    meta: {
-      title: 'Dictate Words',
-      description: 'Pick a pattern or the whole dictionary, then read the words aloud.',
-      next: 'Word selection, reveal, next/previous and progress tracking will land here.',
-    },
-  },
+  '/words': { render: renderWords },
   '/sentences': {
     render: renderPlaceholder,
     meta: {
-      title: 'Dictate Sentences',
-      description: 'Simple sentences built only from vocabulary your child has learned.',
+      title: 'Dictate Sentences',      description: 'Simple sentences built only from vocabulary your child has learned.',
       next: 'The template engine and its grammar tags will land here.',
     },
   },

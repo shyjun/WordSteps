@@ -15,7 +15,7 @@ Early development, built in phases (see [Roadmap](#roadmap)).
 
 - [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
 - [x] Phase 2 — dictionary screen (patterns, special words, tagging)
-- [ ] Phase 3 — word dictation
+- [x] Phase 3 — word dictation (pattern and all-words, reveal, progress)
 - [ ] Phase 4 — sentence dictation
 - [ ] Phase 5 — backup / restore screen, polish, release
 
@@ -41,6 +41,17 @@ Early development, built in phases (see [Roadmap](#roadmap)).
   the sentence screen rather than guessed at.
 - Deleting a pattern deletes the words inside it. Deleting a word affects only
   that list; the same spelling can exist in another pattern or in Special Words.
+
+## Using word dictation
+
+- Pick **one pattern** or **all words**, then how many words to practise. If you
+  ask for more than exist, the exercise uses everything available.
+- Each word appears once per exercise and the order is randomised.
+- The word starts hidden because the child can see the screen. Tap **Reveal
+  word**, read it aloud, then **Hide word** while your child writes.
+- **Previous** and **Next** move without revealing the word again; **Restart**
+  starts the same set from the beginning; **Finish** shows a summary. On a
+  keyboard, ← and → move and Space reveals.
 
 ## Technology
 
@@ -153,6 +164,7 @@ js/
   core/               pure logic, no DOM and no storage
     schema.js         document shape, validation, migrations
     dictionary.js     pattern and word rules
+    dictation.js      which words are available, random selection
     backup.js         export, validate, merge
     util.js           ids, text normalisation
     config.js         version
@@ -164,6 +176,7 @@ js/
     dashboard.js      home screen
     dictionary.js     patterns overview (create, rename, delete)
     word-list.js      words inside a pattern, or Special Words
+    dictate-words.js  word dictation setup, exercise and summary
     dialogs.js        native <dialog> forms and confirmations
     dom.js            tiny element helper
 tests/                node:test suites for core logic
@@ -177,7 +190,7 @@ can be tested without a browser.
 
 1. **Foundation** — shell, storage, schema, backup logic, tests. *(done)*
 2. **Dictionary** — patterns and special words: create, edit, delete, bulk add. *(done)*
-3. **Dictate words** — pattern and random modes, no repeats within an exercise.
+3. **Dictate words** — pattern and random modes, no repeats within an exercise. *(done)*
 4. **Dictate sentences** — constrained templates, "need more words" states.
 5. **Backup/restore UI**, accessibility and offline polish, v1.0.0.
 
