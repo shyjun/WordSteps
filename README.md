@@ -14,7 +14,7 @@ and storing everything locally. No accounts, no server, no cloud.
 Early development, built in phases (see [Roadmap](#roadmap)).
 
 - [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
-- [ ] Phase 2 — dictionary screen (patterns, special words)
+- [x] Phase 2 — dictionary screen (patterns, special words, tagging)
 - [ ] Phase 3 — word dictation
 - [ ] Phase 4 — sentence dictation
 - [ ] Phase 5 — backup / restore screen, polish, release
@@ -24,10 +24,23 @@ Early development, built in phases (see [Roadmap](#roadmap)).
 | Area | What it does |
 | --- | --- |
 | Dictionary | Spelling-pattern groups (e.g. `ck`: duck, luck, clock) plus Special Words for names and one-offs |
-| Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous |
-| Dictate Sentences | Simple, grammatically safe sentences built from the child's tagged vocabulary using templates |
+| Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous || Dictate Sentences | Simple, grammatically safe sentences built from the child's tagged vocabulary using templates |
 | Backup / Restore | Export everything to `wordsteps-backup.json`; merge a file back in, reporting anything skipped |
 | Offline | Service worker precaches the app; IndexedDB holds the data |
+
+## Using the dictionary
+
+- Words inside a pattern are kept **in the order you add them**, so the list can
+  follow the order they are taught at school. Patterns themselves are sorted A–Z.
+- Add words one at a time — pressing Enter submits and leaves the cursor in the
+  field — or paste a whole list, separated by newlines or commas. Duplicates in
+  the same list are skipped and reported.
+- **Grammar tags** (`noun`, `verb`, `adjective`, `name`, plus a noun kind) are
+  optional. They are not needed for word dictation; they exist so sentence
+  generation can only use words that fit a slot. Untagged words are ignored by
+  the sentence screen rather than guessed at.
+- Deleting a pattern deletes the words inside it. Deleting a word affects only
+  that list; the same spelling can exist in another pattern or in Special Words.
 
 ## Technology
 
@@ -147,8 +160,11 @@ js/
     db.js             IndexedDB access (the only file that knows about it)
     store.js          load / transact / subscribe
   ui/
-    router.js         hash routes
+    router.js         hash routes, including dictionary sub-routes
     dashboard.js      home screen
+    dictionary.js     patterns overview (create, rename, delete)
+    word-list.js      words inside a pattern, or Special Words
+    dialogs.js        native <dialog> forms and confirmations
     dom.js            tiny element helper
 tests/                node:test suites for core logic
 ```
@@ -159,8 +175,8 @@ can be tested without a browser.
 
 ## Roadmap
 
-1. **Foundation** — shell, storage, schema, backup logic, tests.
-2. **Dictionary** — patterns and special words: create, edit, delete, bulk add.
+1. **Foundation** — shell, storage, schema, backup logic, tests. *(done)*
+2. **Dictionary** — patterns and special words: create, edit, delete, bulk add. *(done)*
 3. **Dictate words** — pattern and random modes, no repeats within an exercise.
 4. **Dictate sentences** — constrained templates, "need more words" states.
 5. **Backup/restore UI**, accessibility and offline polish, v1.0.0.

@@ -67,6 +67,22 @@ function assertUniquePatternName(state, name, excludeId = null) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Input parsing                                                               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Split a pasted list into words. One per line or comma-separated, so
+ * "cat, bat\nrat" and "cat bat" (inside one line) behave differently by design:
+ * only newlines and commas separate entries, which keeps "ice cream" intact.
+ */
+export function splitWordList(text) {
+  return String(text ?? '')
+    .split(/[\n,]+/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+/* -------------------------------------------------------------------------- */
 /* Patterns                                                                    */
 /* -------------------------------------------------------------------------- */
 

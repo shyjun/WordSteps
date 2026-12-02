@@ -38,7 +38,7 @@ function stat(value, label) {
   );
 }
 
-export function renderDashboard(view, state) {
+export function renderDashboard(view, { state }) {
   const totals = counts(state);
   const tagged = taggedCounts(state);
   const sentenceReady = tagged.noun + tagged.verb + tagged.adjective;

@@ -1,21 +1,16 @@
 /**
- * Hash-based router. Four destinations, no framework.
+ * Hash-based router. Five destinations plus dictionary sub-routes, no framework.
  */
 
 import { getState, subscribe } from '../storage/store.js';
 import { renderDashboard } from './dashboard.js';
+import { renderDictionary } from './dictionary.js';
+import { renderWordList } from './word-list.js';
 import { renderPlaceholder } from './placeholder.js';
 
-const ROUTES = {
+const STATIC_ROUTES = {
   '/dashboard': { render: renderDashboard },
-  '/dictionary': {
-    render: renderPlaceholder,
-    meta: {
-      title: 'Dictionary',
-      description: 'Spelling patterns and the special words that do not fit one.',
-      next: 'Creating patterns, adding words in bulk, editing, and deleting will land here.',
-    },
-  },
+  '/dictionary': { render: renderDictionary },
   '/words': {
     render: renderPlaceholder,
     meta: {
@@ -49,10 +44,33 @@ function currentPath() {
   return hash.startsWith('/') ? hash : DEFAULT_ROUTE;
 }
 
+function resolve(path) {
+  if (path === '/dictionary/special') {
+    return {
+      render: renderWordList,
+      params: { patternId: null },
+      title: () => 'Special Words',
+    };
+  }
+
+  const patternMatch = path.match(/^\/dictionary\/pattern\/([^/]+)$/);
+  if (patternMatch) {
+    const patternId = decodeURIComponent(patternMatch[1]);
+    return {
+      render: renderWordList,
+      params: { patternId },
+      title: (state) => state.patterns.find((pattern) => pattern.id === patternId)?.name ?? 'Dictionary',
+    };
+  }
+
+  return STATIC_ROUTES[path] ?? null;
+}
+
 function markActiveNav(path) {
+  const root = `/${path.split('/')[1] ?? ''}`;
   for (const link of document.querySelectorAll('.app-nav a')) {
     const target = link.getAttribute('href')?.replace(/^#/, '');
-    if (target === path) link.setAttribute('aria-current', 'page');
+    if (target === root) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
 }
@@ -60,17 +78,19 @@ function markActiveNav(path) {
 export function startRouter(view) {
   const render = () => {
     let path = currentPath();
-    let route = ROUTES[path];
+    let route = resolve(path);
 
     if (!route) {
       path = DEFAULT_ROUTE;
-      route = ROUTES[path];
+      route = STATIC_ROUTES[path];
     }
 
+    const state = getState();
+    const title = route.title ? route.title(state) : route.meta?.title;
+
     markActiveNav(path);
-    document.title = route.meta ? `${route.meta.title} · WordSteps` : 'WordSteps';
-    if (route.meta) route.render(view, route.meta);
-    else route.render(view, getState());
+    document.title = title ? `${title} · WordSteps` : 'WordSteps';
+    route.render(view, { state, params: route.params ?? {}, meta: route.meta ?? null });
     window.scrollTo({ top: 0 });
   };
 

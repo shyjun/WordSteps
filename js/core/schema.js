@@ -94,5 +94,12 @@ export function migrate(raw) {
     updatedAt: state.settings?.updatedAt ?? null,
   };
 
+  // Defensive fill: older or hand-edited documents may lack tag fields.
+  state.words = state.words.map((word) => ({
+    ...word,
+    role: word.role ?? null,
+    nounType: word.nounType ?? null,
+  }));
+
   return state;
 }

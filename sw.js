@@ -6,7 +6,7 @@
  * the updated shell is served on the next launch.
  */
 
-const CACHE_VERSION = 'wordsteps-v0.1.0';
+const CACHE_VERSION = 'wordsteps-v0.2.0';
 
 const PRECACHE = [
   './',
@@ -23,6 +23,9 @@ const PRECACHE = [
   'js/storage/store.js',
   'js/ui/dom.js',
   'js/ui/dashboard.js',
+  'js/ui/dialogs.js',
+  'js/ui/dictionary.js',
+  'js/ui/word-list.js',
   'js/ui/placeholder.js',
   'js/ui/router.js',
   'icons/icon-192.png',

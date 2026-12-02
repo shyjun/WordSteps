@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createEmptyState, migrate, validateState } from '../js/core/schema.js';
-import { addPattern, addWord } from '../js/core/dictionary.js';
+import { addPattern, addWord, splitWordList } from '../js/core/dictionary.js';
 import {
   createBackup,
   mergeBackup,
@@ -161,4 +161,23 @@ test('migrate returns a copy and fills missing settings', () => {
   assert.notStrictEqual(migrated, original);
   assert.deepEqual(migrated.settings, { lastBackupAt: null, updatedAt: null });
   assert.equal(original.settings, undefined);
+});
+
+test('migrate fills tag fields that older documents may not have', () => {
+  const original = createEmptyState();
+  original.words = [
+    { id: 'w1', patternId: null, text: 'Ezio', createdAt: null, updatedAt: null },
+  ];
+
+  const migrated = migrate(original);
+  assert.equal(migrated.words[0].role, null);
+  assert.equal(migrated.words[0].nounType, null);
+});
+
+test('splitWordList handles newlines, commas, blanks and multi-word entries', () => {
+  assert.deepEqual(splitWordList('cat\nbat\n\nrat'), ['cat', 'bat', 'rat']);
+  assert.deepEqual(splitWordList('cat, bat,rat'), ['cat', 'bat', 'rat']);
+  assert.deepEqual(splitWordList('  ice cream ,  mama '), ['ice cream', 'mama']);
+  assert.deepEqual(splitWordList(''), []);
+  assert.deepEqual(splitWordList(null), []);
 });
