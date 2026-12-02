@@ -67,17 +67,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Cache first (instant, works offline), then refresh the entry in the
+  // background so a normal reload picks up a new deployment.
+  const refresh = fetch(request)
+    .then((response) => {
+      if (response.ok && response.type === 'basic') {
+        return caches.open(CACHE_VERSION).then((cache) => cache.put(request, response.clone())).then(() => response);
+      }
+      return response;
+    })
+    .catch(() => null);
+
   event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ??
-        fetch(request).then((response) => {
-          if (response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        }),
-    ),
+    caches.match(request).then(async (cached) => {
+      if (cached) return cached;
+      return (await refresh) ?? Response.error();
+    }),
   );
+  event.waitUntil(refresh);
 });
