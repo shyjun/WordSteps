@@ -1,0 +1,173 @@
+# WordSteps
+
+**Every word is a step forward.**
+
+WordSteps is a parent-assisted English learning app for young children. A parent
+keeps a list of the words their child has learned, then uses the app to run word
+and sentence dictation exercises using only that vocabulary.
+
+It is a Progressive Web App: installable, fully offline after the first load,
+and storing everything locally. No accounts, no server, no cloud.
+
+## Status
+
+Early development, built in phases (see [Roadmap](#roadmap)).
+
+- [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
+- [ ] Phase 2 — dictionary screen (patterns, special words)
+- [ ] Phase 3 — word dictation
+- [ ] Phase 4 — sentence dictation
+- [ ] Phase 5 — backup / restore screen, polish, release
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| Dictionary | Spelling-pattern groups (e.g. `ck`: duck, luck, clock) plus Special Words for names and one-offs |
+| Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous |
+| Dictate Sentences | Simple, grammatically safe sentences built from the child's tagged vocabulary using templates |
+| Backup / Restore | Export everything to `wordsteps-backup.json`; merge a file back in, reporting anything skipped |
+| Offline | Service worker precaches the app; IndexedDB holds the data |
+
+## Technology
+
+Plain HTML, CSS and JavaScript (ES modules), IndexedDB, a web app manifest and a
+service worker. No framework, no bundler, no runtime dependencies. Node is only
+used for the test runner (`node:test`) and there is a single `package.json` script
+to start a local static server.
+
+## Run locally
+
+A local server is required — service workers and ES modules do not run from
+`file://`.
+
+```bash
+python3 -m http.server 8080     # or: npm start
+```
+
+Open <http://localhost:8080>.
+
+Run the tests with:
+
+```bash
+npm test
+```
+
+## Install as an app
+
+- **Android (Chrome):** open the site, then menu → *Add to Home screen* / *Install app*.
+- **Desktop (Chrome/Edge):** use the install icon in the address bar.
+- **Firefox desktop:** PWA installation is limited; the app still works in a tab.
+- **iOS/Safari:** not a target for v1.
+
+Installation and offline mode require HTTPS (or `localhost`). Any static host
+works — GitHub Pages, Netlify, Cloudflare Pages, or a folder on your own server.
+
+## How data is stored
+
+All data lives in IndexedDB in this browser, on this device. The whole dictionary
+is a single versioned document:
+
+```js
+{
+  schemaVersion: 1,
+  patterns: [{ id, name, createdAt, updatedAt }],
+  words: [{ id, patternId, text, role, nounType, createdAt, updatedAt }],
+  settings: { lastBackupAt, updatedAt }
+}
+```
+
+- `patternId: null` means the word is in **Special Words**.
+- A word appears at most once per list, compared case-insensitively.
+- `role` is one of `noun`, `verb`, `adjective`, `name`, or `null` (untagged).
+  `nounType` is `thing`, `animal`, `person`, `place`, or `null`.
+
+### Why grammar tags exist
+
+Sentence generation must never produce "The mom is on the school." Templates have
+slots with a grammatical role, and only words tagged with a matching role can
+fill them. Untagged words still work for word dictation; the sentence screen
+explains what is missing instead of guessing. Tags are optional and added by the
+parent when entering a word.
+
+## Backup format
+
+`wordsteps-backup.json` is a plain, stable JSON document, independent of the
+storage implementation:
+
+```json
+{
+  "app": "wordsteps",
+  "format": "dictionary",
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-02T10:00:00.000Z",
+  "patterns": [
+    { "id": "uuid", "name": "ck", "createdAt": "…", "updatedAt": "…" }
+  ],
+  "words": [
+    {
+      "id": "uuid",
+      "patternId": "uuid-or-null",
+      "text": "duck",
+      "role": "noun",
+      "nounType": "animal",
+      "createdAt": "…",
+      "updatedAt": "…"
+    }
+  ]
+}
+```
+
+**Import rules**
+
+- Files are validated first: wrong app/format, newer `schemaVersion`, broken JSON
+  and dangling `patternId` references are rejected with a readable message.
+- Merge never overwrites. Existing entries win.
+- Matching is by `id`; a pattern with the same name but a different id on another
+  device is merged into the existing pattern.
+- Duplicate words (same text in the same list, ignoring case) are skipped.
+- Everything skipped is counted and shown to the parent — no silent data loss.
+
+## Project layout
+
+```
+index.html            app shell
+manifest.webmanifest  PWA manifest
+sw.js                 service worker (precache + offline fallback)
+css/styles.css        all styling, light and dark
+js/
+  app.js              boot
+  core/               pure logic, no DOM and no storage
+    schema.js         document shape, validation, migrations
+    dictionary.js     pattern and word rules
+    backup.js         export, validate, merge
+    util.js           ids, text normalisation
+    config.js         version
+  storage/
+    db.js             IndexedDB access (the only file that knows about it)
+    store.js          load / transact / subscribe
+  ui/
+    router.js         hash routes
+    dashboard.js      home screen
+    dom.js            tiny element helper
+tests/                node:test suites for core logic
+```
+
+Rules of thumb: UI code calls `store.transact()` with a pure function from
+`js/core/`; it never touches IndexedDB. New features belong in `js/core/` if they
+can be tested without a browser.
+
+## Roadmap
+
+1. **Foundation** — shell, storage, schema, backup logic, tests.
+2. **Dictionary** — patterns and special words: create, edit, delete, bulk add.
+3. **Dictate words** — pattern and random modes, no repeats within an exercise.
+4. **Dictate sentences** — constrained templates, "need more words" states.
+5. **Backup/restore UI**, accessibility and offline polish, v1.0.0.
+
+Deliberately out of scope for v1: sync, multiple child profiles, audio/TTS,
+statistics, games.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -1,0 +1,257 @@
+/**
+ * Pure dictionary rules.
+ *
+ * Every function takes the current state and returns a new state. No storage,
+ * no DOM, no side effects - which makes the rules straightforward to test.
+ * Errors thrown here are meant for the UI: they carry a stable `code` and a
+ * human-readable `message`.
+ */
+
+import { SCHEMA_VERSION, ROLES, NOUN_TYPES } from './schema.js';
+import { newId, normalizeText, tidyText, nowIso } from './util.js';
+
+function fail(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  throw error;
+}
+
+/** Word roles: null (untagged) or one of ROLES. */
+export function normalizeRole(role) {
+  if (role === null || role === undefined || role === '') return null;
+  if (!ROLES.includes(role)) fail('invalid-role', 'Unknown word role.');
+  return role;
+}
+
+/** Noun subtype, only meaningful when role === 'noun'. */
+export function normalizeNounType(role, nounType) {
+  if (role !== 'noun') return null;
+  if (nounType === null || nounType === undefined || nounType === '') return null;
+  if (!NOUN_TYPES.includes(nounType)) fail('invalid-noun-type', 'Unknown noun type.');
+  return nounType;
+}
+
+function requireName(name) {
+  const tidy = tidyText(name);
+  if (!tidy) fail('missing-name', 'Enter a name.');
+  return tidy;
+}
+
+function requirePattern(state, patternId) {
+  const pattern = state.patterns.find((entry) => entry.id === patternId);
+  if (!pattern) fail('pattern-not-found', 'That pattern no longer exists.');
+  return pattern;
+}
+
+function wordsInPattern(state, patternId) {
+  return state.words.filter((word) => word.patternId === patternId);
+}
+
+function assertUniqueWord(state, { patternId, text, excludeId = null }) {
+  const wanted = normalizeText(text);
+  const clash = state.words.find(
+    (word) =>
+      word.id !== excludeId &&
+      word.patternId === patternId &&
+      normalizeText(word.text) === wanted,
+  );
+  if (clash) fail('duplicate-word', `"${tidyText(text)}" is already in this list.`);
+}
+
+function assertUniquePatternName(state, name, excludeId = null) {
+  const wanted = normalizeText(name);
+  const clash = state.patterns.find(
+    (pattern) => pattern.id !== excludeId && normalizeText(pattern.name) === wanted,
+  );
+  if (clash) fail('duplicate-pattern', `A pattern called "${clash.name}" already exists.`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Patterns                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export function addPattern(state, name) {
+  const tidy = requireName(name);
+  assertUniquePatternName(state, tidy);
+
+  const next = structuredClone(state);
+  const timestamp = nowIso();
+  const pattern = { id: newId(), name: tidy, createdAt: timestamp, updatedAt: timestamp };
+  next.patterns.push(pattern);
+  next.patterns.sort((a, b) => a.name.localeCompare(b.name));
+  return { state: touch(next, timestamp), pattern };
+}
+
+export function renamePattern(state, patternId, name) {
+  const tidy = requireName(name);
+  requirePattern(state, patternId);
+  assertUniquePatternName(state, tidy, patternId);
+
+  const next = structuredClone(state);
+  const pattern = next.patterns.find((entry) => entry.id === patternId);
+  pattern.name = tidy;
+  pattern.updatedAt = nowIso();
+  next.patterns.sort((a, b) => a.name.localeCompare(b.name));
+  return { state: touch(next, pattern.updatedAt) };
+}
+
+/** Deleting a pattern deletes the words inside it, and only those. */
+export function deletePattern(state, patternId) {
+  requirePattern(state, patternId);
+  const next = structuredClone(state);
+  next.patterns = next.patterns.filter((pattern) => pattern.id !== patternId);
+  next.words = next.words.filter((word) => word.patternId !== patternId);
+  return { state: touch(next, nowIso()) };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Words                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export function addWord(state, { patternId = null, text, role = null, nounType = null }) {
+  const value = tidyText(text);
+  if (!value) fail('missing-text', 'Enter a word.');
+
+  if (patternId !== null) requirePattern(state, patternId);
+  const normalizedRole = normalizeRole(role);
+  const normalizedNounType = normalizeNounType(normalizedRole, nounType);
+  assertUniqueWord(state, { patternId, text: value });
+
+  const next = structuredClone(state);
+  const timestamp = nowIso();
+  const word = {
+    id: newId(),
+    patternId,
+    text: value,
+    role: normalizedRole,
+    nounType: normalizedNounType,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+  next.words.push(word);
+  return { state: touch(next, timestamp), word };
+}
+
+/**
+ * Add several words at once (the parent pastes a list).
+ * Duplicates and blank lines are skipped and reported, never thrown.
+ */
+export function addWords(state, { patternId = null, texts, role = null, nounType = null }) {
+  if (patternId !== null) requirePattern(state, patternId);
+  const normalizedRole = normalizeRole(role);
+  const normalizedNounType = normalizeNounType(normalizedRole, nounType);
+
+  let next = structuredClone(state);
+  const added = [];
+  const skipped = [];
+  const timestamp = nowIso();
+
+  for (const raw of texts) {
+    const value = tidyText(raw);
+    if (!value) continue;
+    const wanted = normalizeText(value);
+    const clash = next.words.some(
+      (word) => word.patternId === patternId && normalizeText(word.text) === wanted,
+    );
+    if (clash) {
+      skipped.push({ text: value, reason: 'duplicate' });
+      continue;
+    }
+    const word = {
+      id: newId(),
+      patternId,
+      text: value,
+      role: normalizedRole,
+      nounType: normalizedNounType,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    next.words.push(word);
+    added.push(word);
+  }
+
+  if (added.length > 0) next = touch(next, timestamp);
+  return { state: next, added, skipped };
+}
+
+export function updateWord(state, wordId, patch) {
+  const existing = state.words.find((word) => word.id === wordId);
+  if (!existing) fail('word-not-found', 'That word no longer exists.');
+
+  const text = patch.text === undefined ? existing.text : tidyText(patch.text);
+  if (!text) fail('missing-text', 'Enter a word.');
+  assertUniqueWord(state, { patternId: existing.patternId, text, excludeId: wordId });
+
+  const role = patch.role === undefined ? existing.role : normalizeRole(patch.role);
+  const nounType =
+    patch.nounType === undefined
+      ? existing.nounType
+      : normalizeNounType(role, patch.nounType);
+
+  const next = structuredClone(state);
+  const word = next.words.find((entry) => entry.id === wordId);
+  word.text = text;
+  word.role = role;
+  word.nounType = normalizeNounType(role, nounType);
+  word.updatedAt = nowIso();
+  return { state: touch(next, word.updatedAt), word };
+}
+
+export function deleteWord(state, wordId) {
+  if (!state.words.some((word) => word.id === wordId)) {
+    fail('word-not-found', 'That word no longer exists.');
+  }
+  const next = structuredClone(state);
+  next.words = next.words.filter((word) => word.id !== wordId);
+  return { state: touch(next, nowIso()) };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Queries                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** All words in a pattern, or the Special Words list when patternId is null. */
+export function wordsIn(state, patternId) {
+  return wordsInPattern(state, patternId);
+}
+
+export function findWordById(state, wordId) {
+  return state.words.find((word) => word.id === wordId) ?? null;
+}
+
+export function patternSummary(state) {
+  const counts = new Map();
+  for (const word of state.words) {
+    counts.set(word.patternId, (counts.get(word.patternId) ?? 0) + 1);
+  }
+  return state.patterns.map((pattern) => ({
+    ...pattern,
+    wordCount: counts.get(pattern.id) ?? 0,
+  }));
+}
+
+export function counts(state) {
+  return {
+    patterns: state.patterns.length,
+    words: state.words.filter((word) => word.patternId !== null).length,
+    specialWords: state.words.filter((word) => word.patternId === null).length,
+  };
+}
+
+/** Sentence generation needs tagged vocabulary; show the parent what is missing. */
+export function taggedCounts(state) {
+  const result = { noun: 0, verb: 0, adjective: 0, name: 0, untagged: 0 };
+  for (const word of state.words) {
+    if (word.role && word.role in result) result[word.role] += 1;
+    else result.untagged += 1;
+  }
+  return result;
+}
+
+/* -------------------------------------------------------------------------- */
+
+function touch(state, timestamp) {
+  state.schemaVersion = SCHEMA_VERSION;
+  state.settings = { ...state.settings, updatedAt: timestamp };
+  return state;
+}
