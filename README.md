@@ -11,8 +11,9 @@ and storing everything locally. No accounts, no server, no cloud.
 
 ## Status
 
-**v1.0.0** — all planned v1 phases are complete. The app runs fully offline,
-stores data locally in the browser, and can export/merge backups as plain JSON.
+**v1.1.0** — the app runs fully offline, stores data locally in the browser,
+and can export/merge backups as plain JSON. Sentence dictation now composes
+meaningful sentences from your child's word bag.
 
 - [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
 - [x] Phase 2 — dictionary screen (patterns, special words, tagging)
@@ -24,25 +25,28 @@ stores data locally in the browser, and can export/merge backups as plain JSON.
 
 | Area | What it does |
 | --- | --- |
-| Dictionary | Spelling-pattern groups (e.g. `ck`: duck, luck, clock) plus Special Words for names and one-offs |
+| Dictionary | Spelling-pattern groups (e.g. `ck`, `th`), Names, and other generic words. A generic word can optionally belong to a pattern. |
 | Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous |
-| Dictate Sentences | Simple, grammatically safe sentences built from the child's tagged vocabulary using templates |
+| Dictate Sentences | Meaningful sentences composed from the child's known word bag using safe grammar/compatibility rules |
 | Backup / Restore | Export everything to `wordsteps-backup.json`; merge a file back in, reporting anything skipped |
 | Offline | Service worker precaches the app; IndexedDB holds the data |
 
 ## Using the dictionary
 
+- **Two word types**: add a **Generic word** or a **Name**. Names (Nancy, George)
+  are kept in the Names list. Generic words can be assigned to a spelling pattern
+  (`ck`, `th`, etc.) or left as “Other words”.
 - Words inside a pattern are kept **in the order you add them**, so the list can
   follow the order they are taught at school. Patterns themselves are sorted A–Z.
 - Add words one at a time — pressing Enter submits and leaves the cursor in the
   field — or paste a whole list, separated by newlines or commas. Duplicates in
   the same list are skipped and reported.
-- **Grammar tags** (`noun`, `verb`, `adjective`, `name`, plus a noun kind) are
-  optional. They are not needed for word dictation; they exist so sentence
-  generation can only use words that fit a slot. Untagged words are ignored by
-  the sentence screen rather than guessed at.
+- **Grammar tags** are optional for word dictation but important for sentence
+  dictation. Use roles like noun/verb/adjective/pronoun/name and types like
+  food/drink/object/animal/place. Sentence generation only uses words that fit a
+  safe, compatible pattern.
 - Deleting a pattern deletes the words inside it. Deleting a word affects only
-  that list; the same spelling can exist in another pattern or in Special Words.
+  that list; the same spelling can exist in another pattern or in Names/Other words.
 
 ## Using word dictation
 
@@ -71,21 +75,24 @@ stores data locally in the browser, and can export/merge backups as plain JSON.
 
 ## Using sentence dictation
 
-- Sentences are assembled from a fixed set of **grammatical templates**, never
-  free-generated. A word only fills a slot when its grammar tag — and, for
-  nouns, its kind — matches, so an animal cannot end up in a place slot.
-- Only **tagged** words are used. Untagged words are ignored rather than guessed
-  at. If the tagged vocabulary is too thin, the screen lists the kinds of words
-  to add (for example "a verb" or "a thing") instead of showing a poor exercise.
-- Small words (`the`, `is`, `in`, `can`, `has`, `I see`) come from the template.
-  That keeps the dictionary to vocabulary and avoids conjugation and article
-  mistakes: verbs are stored in their base form and only used after `can`.
-- Choose how many sentences; ask for more than the vocabulary can produce and
-  the exercise uses what is available. Sentences within one exercise are
-  distinct.
+- Sentences are composed from the **words in your child’s dictionary** using
+  safe grammar and compatibility rules. It’s not free-form AI: a sentence is
+  only generated when the required words and compatible word types exist.
+- The engine uses the whole word bag: spelling patterns, Names, and Other words.
+  This lets you build sentences like `Come here and drink water` or
+  `Nancy, come here and eat salad`, as long as the needed words are present and
+  tagged compatibly.
+- **Tagging matters**. Mark words as noun/verb/adjective/pronoun/name and give
+  nouns a type like food/drink/object/animal/place. This prevents nonsense like
+  `eat water` or `drink salad`.
+- Some common function words can be used as literal words when present in the
+  dictionary (`come`, `here`, `and`...). Small grammar glue like articles may be
+  added by the template where needed.
+- Choose how many sentences; ask for more than can be safely formed and the
+  exercise uses what is available. Sentences within one exercise are distinct.
 - The sentence starts hidden. Tap **Reveal sentence**, read it aloud, then
   **Hide sentence** while your child writes. **Another sentence** swaps the
-  current one for a different sentence from the same vocabulary.
+  current one for a different safe sentence.
 - **Previous**, **Next**, **Restart** and **Finish** work as in word dictation,
   including the ← / → / Space shortcuts.
 
@@ -137,10 +144,10 @@ is a single versioned document:
 }
 ```
 
-- `patternId: null` means the word is in **Special Words**.
+- `patternId: null` means the word is not in a spelling pattern (it may be a Name or another generic word).
 - A word appears at most once per list, compared case-insensitively.
-- `role` is one of `noun`, `verb`, `adjective`, `name`, or `null` (untagged).
-  `nounType` is `thing`, `animal`, `person`, `place`, or `null`.
+- `role` is one of `noun`, `verb`, `adjective`, `name`, `pronoun`, or `null` (untagged).
+  `nounType` is a subtype/kind such as `thing`, `animal`, `person`, `place`, `food`, `drink`, `object`, `subject`, or `null`.
 
 ### Why grammar tags exist
 
@@ -212,7 +219,7 @@ js/
     router.js         hash routes, including dictionary sub-routes
     dashboard.js      home screen
     dictionary.js     patterns overview (create, rename, delete)
-    word-list.js      words inside a pattern, or Special Words
+    word-list.js      words inside a pattern, Names, or Other words
     dictate-words.js  word dictation setup, exercise and summary
     dictate-sentences.js  sentence dictation setup, exercise and summary
     backup.js         export, dry-run merge, restore report

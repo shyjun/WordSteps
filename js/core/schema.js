@@ -10,7 +10,7 @@
  * is at most a few thousand entries.
  *
  * Words reference a pattern with `patternId`. `patternId: null` means the word
- * lives in Special Words.
+ * is not in a spelling pattern (a name, or another generic word).
  *
  * `role` / `nounType` are optional grammatical tags. Sentence generation only
  * uses words that carry a role, so the app can never build "The mom is on the
@@ -19,8 +19,9 @@
 
 export const SCHEMA_VERSION = 1;
 
-export const ROLES = ['noun', 'verb', 'adjective', 'name'];
-export const NOUN_TYPES = ['thing', 'animal', 'person', 'place'];
+export const ROLES = ['noun', 'verb', 'adjective', 'name', 'pronoun'];
+export const NOUN_TYPES = ['thing', 'animal', 'person', 'place', 'food', 'drink', 'object'];
+export const PRONOUN_TYPES = ['subject', 'object'];
 
 export function createEmptyState() {
   return {

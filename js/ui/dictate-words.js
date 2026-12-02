@@ -83,7 +83,7 @@ function paintSetup(state) {
       'div',
       { class: 'radio-list' },
       modeOption('pattern', 'A spelling pattern', 'Practise one word group, such as "ck".', patterns.length === 0),
-      modeOption('all', 'All words', 'Everything in the dictionary, including Special Words.', false),
+      modeOption('all', 'All words', 'Everything in the dictionary, including names and other words.', false),
     ),
     patterns.length === 0
       ? el('p', { class: 'field-hint', text: 'No patterns have words yet, so use All words.' })

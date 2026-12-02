@@ -7,7 +7,7 @@
  * human-readable `message`.
  */
 
-import { SCHEMA_VERSION, ROLES, NOUN_TYPES } from './schema.js';
+import { SCHEMA_VERSION, ROLES, NOUN_TYPES, PRONOUN_TYPES } from './schema.js';
 import { newId, normalizeText, tidyText, nowIso } from './util.js';
 
 function fail(code, message) {
@@ -23,11 +23,15 @@ export function normalizeRole(role) {
   return role;
 }
 
-/** Noun subtype, only meaningful when role === 'noun'. */
+/**
+ * Subtype for roles that have one. Stored in the `nounType` field for
+ * compatibility: noun kinds for nouns, subject/object for pronouns.
+ */
 export function normalizeNounType(role, nounType) {
-  if (role !== 'noun') return null;
+  if (role !== 'noun' && role !== 'pronoun') return null;
   if (nounType === null || nounType === undefined || nounType === '') return null;
-  if (!NOUN_TYPES.includes(nounType)) fail('invalid-noun-type', 'Unknown noun type.');
+  const allowed = role === 'noun' ? NOUN_TYPES : PRONOUN_TYPES;
+  if (!allowed.includes(nounType)) fail('invalid-noun-type', 'Unknown word subtype.');
   return nounType;
 }
 
@@ -196,17 +200,22 @@ export function updateWord(state, wordId, patch) {
 
   const text = patch.text === undefined ? existing.text : tidyText(patch.text);
   if (!text) fail('missing-text', 'Enter a word.');
-  assertUniqueWord(state, { patternId: existing.patternId, text, excludeId: wordId });
+
+  const patternId = patch.patternId === undefined ? existing.patternId : (patch.patternId ?? null);
+  if (patternId !== null) requirePattern(state, patternId);
 
   const role = patch.role === undefined ? existing.role : normalizeRole(patch.role);
   const nounType =
-    patch.nounType === undefined
+    patch.nounType === undefined && patch.role === undefined
       ? existing.nounType
-      : normalizeNounType(role, patch.nounType);
+      : normalizeNounType(role, patch.nounType === undefined ? existing.nounType : patch.nounType);
+
+  assertUniqueWord(state, { patternId, text, excludeId: wordId });
 
   const next = structuredClone(state);
   const word = next.words.find((entry) => entry.id === wordId);
   word.text = text;
+  word.patternId = patternId;
   word.role = role;
   word.nounType = normalizeNounType(role, nounType);
   word.updatedAt = nowIso();
@@ -226,7 +235,7 @@ export function deleteWord(state, wordId) {
 /* Queries                                                                     */
 /* -------------------------------------------------------------------------- */
 
-/** All words in a pattern, or the Special Words list when patternId is null. */
+/** All words in a pattern, or the no-pattern list when patternId is null. */
 export function wordsIn(state, patternId) {
   return wordsInPattern(state, patternId);
 }
@@ -247,16 +256,20 @@ export function patternSummary(state) {
 }
 
 export function counts(state) {
+  const names = state.words.filter((word) => word.patternId === null && word.role === 'name').length;
+  const otherWords = state.words.filter((word) => word.patternId === null && word.role !== 'name').length;
   return {
     patterns: state.patterns.length,
     words: state.words.filter((word) => word.patternId !== null).length,
-    specialWords: state.words.filter((word) => word.patternId === null).length,
+    names,
+    otherWords,
+    specialWords: names + otherWords,
   };
 }
 
 /** Sentence generation needs tagged vocabulary; show the parent what is missing. */
 export function taggedCounts(state) {
-  const result = { noun: 0, verb: 0, adjective: 0, name: 0, untagged: 0 };
+  const result = { noun: 0, verb: 0, adjective: 0, name: 0, pronoun: 0, untagged: 0 };
   for (const word of state.words) {
     if (word.role && word.role in result) result[word.role] += 1;
     else result.untagged += 1;

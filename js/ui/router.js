@@ -26,11 +26,19 @@ function currentPath() {
 }
 
 function resolve(path) {
-  if (path === '/dictionary/special') {
+  if (path === '/dictionary/special' || path === '/dictionary/names') {
     return {
       render: renderWordList,
-      params: { patternId: null },
-      title: () => 'Special Words',
+      params: { bucket: 'names' },
+      title: () => 'Names',
+    };
+  }
+
+  if (path === '/dictionary/other') {
+    return {
+      render: renderWordList,
+      params: { bucket: 'other' },
+      title: () => 'Other words',
     };
   }
 

@@ -1,155 +1,249 @@
 /**
- * Sentence generation.
+ * Sentence generation v2 - composes meaningful sentences from the child's
+ * known word bag using constrained templates.
  *
- * Templates are fixed, grammatical frames. Words only ever fill a slot when
- * their grammar tag (and, for nouns, their kind) matches the slot, so the app
- * cannot produce "The Mom is on the school." Words without tags are ignored
- * rather than guessed at, and when no frame can be filled the caller is told
- * exactly which vocabulary is missing.
- *
- * Grammar words ("the", "is", "on", "can", "has", "I see") live in the
- * templates, not the dictionary. Verbs are only used after "can", so the
- * dictionary can store base forms (run, jump) without conjugation problems.
- * Nouns are assumed to be singular.
+ * Rules:
+ * - Only words present in the dictionary can fill slots (no invented vocab).
+ * - Templates include small grammar glue (a/an/the/is/can/to/and/here/...)
+ *   only as fixed frame text; the meaningful words come from the dictionary.
+ * - A template is usable only when all required slots can be filled with
+ *   compatible tagged words.
+ * - Compatibility guards prevent obvious nonsense ("drink salad", "eat water").
+ * - If nothing safe can be generated, readiness explains what is missing.
  */
 
-import { capitalize } from './util.js';
+import { capitalize, normalizeText } from './util.js';
 
-const SLOTS = {
-  animal: {
-    label: 'an animal (noun · animal)',
-    match: (word) => word.role === 'noun' && word.nounType === 'animal',
-  },
-  thing: {
-    label: 'a thing (noun · thing)',
-    match: (word) => word.role === 'noun' && word.nounType === 'thing',
-  },
-  place: {
-    label: 'a place (noun · place)',
-    match: (word) => word.role === 'noun' && word.nounType === 'place',
-  },
-  person: {
-    label: 'a name, or a noun · person',
-    match: (word) =>
-      word.role === 'name' || (word.role === 'noun' && word.nounType === 'person'),
-  },
-  verb: {
-    label: 'a verb',
-    match: (word) => word.role === 'verb',
-  },
-  adjective: {
-    label: 'an adjective',
-    match: (word) => word.role === 'adjective',
-  },
+const NAME_OR_PERSON = (w) =>
+  w.role === 'name' || w.role === 'pronoun' || (w.role === 'noun' && w.nounType === 'person');
+
+const NOUN_ANY = (w) => w.role === 'noun';
+const NOUN_THING = (w) => w.role === 'noun' && ['thing', 'object'].includes(w.nounType);
+const NOUN_FOOD = (w) => w.role === 'noun' && w.nounType === 'food';
+const NOUN_DRINK = (w) => w.role === 'noun' && w.nounType === 'drink';
+const NOUN_ANIMAL = (w) => w.role === 'noun' && w.nounType === 'animal';
+const NOUN_PLACE = (w) => w.role === 'noun' && w.nounType === 'place';
+const NOUN_VISIBLE = (w) => w.role === 'noun' && ['thing', 'object', 'animal', 'food', 'drink', 'place', 'person'].includes(w.nounType);
+const VERB = (w) => w.role === 'verb';
+const ADJ = (w) => w.role === 'adjective';
+
+function hasWord(state, text) {
+  const want = normalizeText(text);
+  return state.words.some((w) => normalizeText(w.text) === want);
+}
+
+function hasAnyWord(state, texts) {
+  return texts.some((t) => hasWord(state, t));
+}
+
+function wordByText(state, texts) {
+  const wants = texts.map(normalizeText);
+  return state.words.find((w) => wants.includes(normalizeText(w.text))) ?? null;
+}
+
+// Verb compatibility groups by normalized text. Unknown verbs are allowed only
+// in generic safe frames (intransitive/can).
+const VERB_GROUPS = {
+  eat: 'eat', eats: 'eat', ate: 'eat',
+  drink: 'drink', drinks: 'drink', drank: 'drink',
+  cut: 'cut', cuts: 'cut',
+  see: 'see', sees: 'see', saw: 'see', look: 'see', watch: 'see',
+  play: 'play', plays: 'play',
+  read: 'read', reads: 'read',
+  make: 'make', makes: 'make',
+  have: 'have', has: 'have', had: 'have',
+  like: 'like', likes: 'like', love: 'like', loves: 'like', want: 'like', wants: 'like',
+  come: 'come', go: 'go', run: 'run', jump: 'jump', sit: 'sit', stand: 'stand', sleep: 'sleep',
 };
 
+function verbGroup(word) {
+  return VERB_GROUPS[normalizeText(word.text)] ?? 'generic';
+}
+
+function verbMatches(group) {
+  return (w) => VERB(w) && verbGroup(w) === group;
+}
+
+function verbIsIntransitive(w) {
+  if (!VERB(w)) return false;
+  const g = verbGroup(w);
+  const t = normalizeText(w.text);
+  if (t === 'come') return false; // avoids "Come here and come"
+  return ['play', 'come', 'go', 'run', 'jump', 'sit', 'stand', 'sleep', 'generic'].includes(g);
+}
+
+/** A slot that requires a word present in dictionary matching predicate. */
+function slot(key, label, match) {
+  return { key, label, match };
+}
+
+/** A literal token required to exist in the dictionary (child knows this word). */
+function literal(text, label = text) {
+  return { literal: normalizeText(text), label: `the word "${label}"` };
+}
+
 export const SENTENCE_TEMPLATES = [
+  // --- Imperative / "come here..." patterns from user examples ---
   {
-    id: 'animal-on-thing',
-    example: 'The cat is on the mat.',
-    slots: ['animal', 'thing'],
-    build: (w) => `The ${w.animal.text} is on the ${w.thing.text}.`,
+    id: 'come-here-and-verb',
+    example: 'Come here and play.',
+    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'an action verb (play/run/jump...)', verbIsIntransitive)],
+    build: (p) => `Come here and ${p.verb.text}.`,
   },
   {
-    id: 'animal-in-place',
-    example: 'The cat is in the park.',
-    slots: ['animal', 'place'],
-    build: (w) => `The ${w.animal.text} is in the ${w.place.text}.`,
+    id: 'come-here-and-eat-food',
+    example: 'Come here and eat salad.',
+    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'an eat verb (eat)', verbMatches('eat')), slot('food', 'a food word', NOUN_FOOD)],
+    build: (p) => `Come here and ${p.verb.text} ${nounPhrase(p.food)}.`,
+  },
+  {
+    id: 'come-here-and-drink-drink',
+    example: 'Come here and drink water.',
+    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'a drink verb (drink)', verbMatches('drink')), slot('drink', 'a drink word (water/milk...)', NOUN_DRINK)],
+    build: (p) => `Come here and ${p.verb.text} ${nounPhrase(p.drink)}.`,
+  },
+  {
+    id: 'name-come-here-and-verb',
+    example: 'Nancy, come here and play.',
+    needs: [slot('name', 'a name', (w) => w.role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'an action verb', verbIsIntransitive)],
+    build: (p) => `${p.name.text}, come here and ${p.verb.text}.`,
+  },
+  {
+    id: 'name-come-here-and-eat-food',
+    example: 'Nancy, come here and eat salad.',
+    needs: [slot('name', 'a name', (w) => w.role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'an eat verb (eat)', verbMatches('eat')), slot('food', 'a food word', NOUN_FOOD)],
+    build: (p) => `${p.name.text}, come here and ${p.verb.text} ${nounPhrase(p.food)}.`,
+  },
+  {
+    id: 'name-come-here-and-drink-drink',
+    example: 'Nancy, come here and drink water.',
+    needs: [slot('name', 'a name', (w) => w.role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'a drink verb (drink)', verbMatches('drink')), slot('drink', 'a drink word', NOUN_DRINK)],
+    build: (p) => `${p.name.text}, come here and ${p.verb.text} ${nounPhrase(p.drink)}.`,
+  },
+
+  // --- Simple subject-verb-object ---
+  {
+    id: 'i-see-thing',
+    example: 'I saw a fan.',
+    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'a see/look verb (see/saw)', verbMatches('see')), slot('obj', 'a thing/animal/object to see', NOUN_VISIBLE)],
+    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.obj)}.`,
+  },
+  {
+    id: 'i-eat-food',
+    example: 'I eat a banana.',
+    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'an eat verb (eat)', verbMatches('eat')), slot('food', 'a food word', NOUN_FOOD)],
+    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.food)}.`,
+  },
+  {
+    id: 'i-drink-drink',
+    example: 'I drink water.',
+    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'a drink verb (drink)', verbMatches('drink')), slot('drink', 'a drink word', NOUN_DRINK)],
+    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.drink)}.`,
+  },
+  {
+    id: 'i-cut-food',
+    example: 'I cut a banana.',
+    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'a cut verb (cut)', verbMatches('cut')), slot('food', 'a food word', NOUN_FOOD)],
+    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.food)}.`,
+  },
+  {
+    id: 'i-have-thing',
+    example: 'I have a mug.',
+    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'have (verb)', (w) => VERB(w) && normalizeText(w.text) === 'have'), slot('obj', 'a thing/object', (w) => NOUN_ANY(w) && w.nounType !== 'drink')],
+    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.obj)}.`,
+  },
+  {
+    id: 'name-has-thing',
+    example: 'Nancy has a mug.',
+    needs: [slot('name', 'a name', (w) => w.role === 'name'), slot('verb', 'has (verb)', (w) => VERB(w) && normalizeText(w.text) === 'has'), slot('obj', 'a thing/object', (w) => NOUN_ANY(w) && w.nounType !== 'drink')],
+    build: (p) => `${p.name.text} ${p.verb.text} ${nounPhrase(p.obj)}.`,
+  },
+
+  // --- Generic safe patterns ---
+  {
+    id: 'person-can-verb',
+    example: 'Nancy can play.',
+    needs: [slot('subj', 'a name or person', NAME_OR_PERSON), slot('verb', 'a verb', VERB)],
+    build: (p) => `${p.subj.text} can ${baseVerb(p.verb.text)}.`,
   },
   {
     id: 'animal-can-verb',
     example: 'The duck can swim.',
-    slots: ['animal', 'verb'],
-    build: (w) => `The ${w.animal.text} can ${w.verb.text}.`,
+    needs: [slot('animal', 'an animal (noun)', NOUN_ANIMAL), slot('verb', 'a verb', VERB)],
+    build: (p) => `The ${p.animal.text} can ${baseVerb(p.verb.text)}.`,
   },
   {
     id: 'animal-is-adjective',
     example: 'The cat is big.',
-    slots: ['animal', 'adjective'],
-    build: (w) => `The ${w.animal.text} is ${w.adjective.text}.`,
+    needs: [slot('animal', 'an animal (noun)', NOUN_ANIMAL), slot('adj', 'an adjective', ADJ)],
+    build: (p) => `The ${p.animal.text} is ${p.adj.text}.`,
   },
   {
-    id: 'animal-has-thing',
-    example: 'The dog has a ball.',
-    slots: ['animal', 'thing'],
-    build: (w) => `The ${w.animal.text} has ${articleFor(w.thing.text)} ${w.thing.text}.`,
+    id: 'i-like-food',
+    example: 'I like chicken.',
+    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'like/love (verb)', (w) => VERB(w) && ['like', 'love'].includes(normalizeText(w.text))), slot('food', 'a food word', NOUN_FOOD)],
+    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.food)}.`,
   },
   {
     id: 'see-thing',
     example: 'I see a bag.',
-    slots: ['thing'],
-    build: (w) => `I see ${articleFor(w.thing.text)} ${w.thing.text}.`,
-  },
-  {
-    id: 'see-animal',
-    example: 'I see a cat.',
-    slots: ['animal'],
-    build: (w) => `I see ${articleFor(w.animal.text)} ${w.animal.text}.`,
-  },
-  {
-    id: 'person-has-thing',
-    example: 'Mom has a bag.',
-    slots: ['person', 'thing'],
-    build: (w) => `${w.person.text} has ${articleFor(w.thing.text)} ${w.thing.text}.`,
-  },
-  {
-    id: 'person-has-adjective-thing',
-    example: 'Dad has a red bag.',
-    slots: ['person', 'adjective', 'thing'],
-    build: (w) =>
-      `${w.person.text} has ${articleFor(w.adjective.text)} ${w.adjective.text} ${w.thing.text}.`,
-  },
-  {
-    id: 'person-can-verb',
-    example: 'Mom can run.',
-    slots: ['person', 'verb'],
-    build: (w) => `${w.person.text} can ${w.verb.text}.`,
-  },
-  {
-    id: 'thing-is-adjective',
-    example: 'The bag is red.',
-    slots: ['thing', 'adjective'],
-    build: (w) => `The ${w.thing.text} is ${w.adjective.text}.`,
-  },
-  {
-    id: 'thing-in-place',
-    example: 'The ball is in the park.',
-    slots: ['thing', 'place'],
-    build: (w) => `The ${w.thing.text} is in the ${w.place.text}.`,
+    needs: [slot('subj', 'the word "I"', (w) => normalizeText(w.text) === 'i' && (w.role === 'pronoun' || w.role === null || w.role === 'noun')), slot('verb', 'see/look verb', verbMatches('see')), slot('obj', 'a thing to see', (w) => NOUN_ANY(w))],
+    build: (p) => `${p.subj.text} ${baseVerb(p.verb.text)} ${nounPhrase(p.obj)}.`,
   },
 ];
 
-/**
- * "a" or "an", by sound where a simple rule is not enough.
- * The dictionary is a child's vocabulary: common exceptions are enough here.
- */
+function baseVerb(text) {
+  const v = normalizeText(text);
+  // Keep common irregular/simple forms as-is; most are already base.
+  if (v === 'saw') return 'see';
+  if (v === 'ate') return 'eat';
+  if (v === 'drank') return 'drink';
+  if (v === 'has' || v === 'had') return 'have';
+  if (v.endsWith('ies') && v.length > 3) return `${v.slice(0, -3)}y`;
+  if (v.endsWith('s') && !v.endsWith('ss') && v.length > 2) return v.slice(0, -1);
+  return text;
+}
+
+function nounPhrase(word) {
+  // Mass/uncountable-ish drinks/food can go without article in simple frames.
+  const t = normalizeText(word.text);
+  const mass = new Set(['water', 'milk', 'juice', 'rice', 'bread', 'soup', 'tea', 'coffee']);
+  if (mass.has(t)) return word.text;
+  if (word.nounType === 'drink' && t.length > 0) return word.text;
+  return `${articleFor(word.text)} ${word.text}`;
+}
+
 export function articleFor(text) {
   const first = String(text ?? '').trim().toLowerCase().split(/\s+/)[0] ?? '';
   if (!first) return 'a';
-
-  const consonantSound = [
-    'unicorn',
-    'university',
-    'uniform',
-    'union',
-    'unit',
-    'user',
-    'usual',
-    'useful',
-    'european',
-    'one',
-    'ewe',
-  ];
+  const consonantSound = ['unicorn', 'university', 'uniform', 'union', 'unit', 'user', 'usual', 'useful', 'european', 'one', 'ewe'];
   const vowelSound = ['hour', 'honest', 'honour', 'honor', 'heir'];
-
   if (consonantSound.some((word) => first.startsWith(word))) return 'a';
   if (vowelSound.some((word) => first.startsWith(word))) return 'an';
   return /^[aeiou]/.test(first) ? 'an' : 'a';
 }
 
-function candidatesFor(state, slotKey) {
-  const slot = SLOTS[slotKey];
-  return state.words.filter((word) => slot.match(word));
+function slotNeeds(template) {
+  return template.needs.filter((n) => !n.literal);
+}
+
+function literalNeeds(template) {
+  return template.needs.filter((n) => n.literal);
+}
+
+function candidatesFor(state, need) {
+  return state.words.filter((word) => need.match(word));
+}
+
+function missingFor(state, template) {
+  const missing = [];
+  for (const need of literalNeeds(template)) {
+    if (!hasWord(state, need.literal)) missing.push(need.label);
+  }
+  for (const need of slotNeeds(template)) {
+    if (candidatesFor(state, need).length === 0) missing.push(need.label);
+  }
+  return missing;
 }
 
 function pick(list, rng) {
@@ -158,39 +252,29 @@ function pick(list, rng) {
 
 function buildFrom(template, state, rng) {
   const words = {};
-  for (const slotKey of template.slots) {
-    words[slotKey] = pick(candidatesFor(state, slotKey), rng);
+  for (const need of slotNeeds(template)) {
+    words[need.key] = pick(candidatesFor(state, need), rng);
   }
   return { text: capitalize(template.build(words)), templateId: template.id };
 }
 
-/**
- * Which frames can be used right now, and what is missing for the others.
- * `viable` is ready to generate; `blocked` is sorted by how few words it needs.
- */
 export function sentenceReadiness(state) {
   const checked = SENTENCE_TEMPLATES.map((template) => {
-    const missing = template.slots
-      .filter((slotKey) => candidatesFor(state, slotKey).length === 0)
-      .map((slotKey) => SLOTS[slotKey].label);
+    const missing = missingFor(state, template);
     return { template, missing, ready: missing.length === 0 };
   });
-
   return {
     viable: checked.filter((entry) => entry.ready),
-    blocked: checked
-      .filter((entry) => !entry.ready)
-      .sort((a, b) => a.missing.length - b.missing.length),
+    blocked: checked.filter((entry) => !entry.ready).sort((a, b) => a.missing.length - b.missing.length),
   };
 }
 
-/** Upper bound on distinct sentences the current vocabulary can produce. */
 function uniqueCapacity(state, templates) {
   let total = 0;
   for (const template of templates) {
     let product = 1;
-    for (const slotKey of template.slots) {
-      product *= candidatesFor(state, slotKey).length;
+    for (const need of slotNeeds(template)) {
+      product *= candidatesFor(state, need).length;
       if (product > 5000) break;
     }
     total += product;
@@ -199,17 +283,11 @@ function uniqueCapacity(state, templates) {
   return total;
 }
 
-/** Total number of distinct sentences the vocabulary can currently produce. */
 export function sentenceCapacity(state) {
   const { viable } = sentenceReadiness(state);
   return uniqueCapacity(state, viable.map((entry) => entry.template));
 }
 
-/**
- * Build an exercise of up to `count` distinct sentences.
- * Returns { sentences, readiness }; sentences is empty when vocabulary is not
- * sufficient, and readiness explains why.
- */
 export function planSentences(state, count, rng = Math.random) {
   const readiness = sentenceReadiness(state);
   if (readiness.viable.length === 0) return { sentences: [], readiness };
@@ -220,7 +298,7 @@ export function planSentences(state, count, rng = Math.random) {
 
   const sentences = [];
   const used = new Set();
-  const guardLimit = Math.max(300, target * 80);
+  const guardLimit = Math.max(400, target * 100);
   let guard = 0;
 
   while (sentences.length < target && guard < guardLimit) {
@@ -232,24 +310,17 @@ export function planSentences(state, count, rng = Math.random) {
     sentences.push(sentence);
   }
 
-  // Near-capacity vocabularies can defeat random sampling. Returning fewer is
-  // honest; repeating a sentence would break the "one of each" promise.
   return { sentences, readiness };
 }
 
-/**
- * One fresh sentence that is not in `avoid`, or null if the vocabulary cannot
- * produce anything new.
- */
 export function generateSentence(state, { avoid = new Set(), rng = Math.random } = {}) {
   const readiness = sentenceReadiness(state);
   if (readiness.viable.length === 0) return null;
 
-  for (let attempt = 0; attempt < 120; attempt += 1) {
+  for (let attempt = 0; attempt < 150; attempt += 1) {
     const template = pick(readiness.viable, rng).template;
     const sentence = buildFrom(template, state, rng);
     if (!avoid.has(sentence.text)) return sentence;
   }
-
   return null;
 }

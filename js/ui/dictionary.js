@@ -1,11 +1,11 @@
 /**
- * Dictionary overview: spelling patterns and the Special Words shortcut.
- * Creating, renaming and deleting happens in dialogs; word editing lives in
- * word-list.js.
+ * Dictionary overview: patterns, names, and generic words with no pattern.
+ * Adding words gives two clear options: Generic word or Name.
  */
 
 import {
   addPattern,
+  addWord,
   deletePattern,
   patternSummary,
   counts,
@@ -40,7 +40,7 @@ function paint(state) {
       el('h1', { text: 'Dictionary' }),
       el('p', {
         class: 'lead',
-        text: 'Collect the words your child learns, grouped by spelling pattern. Names and odd words go in Special Words.',
+        text: 'Collect words your child is learning. Add names, or add generic words and optionally put them in a spelling pattern.',
       }),
     ),
     statusBar(),
@@ -50,40 +50,43 @@ function paint(state) {
       el(
         'div',
         { class: 'section-head' },
+        el('h2', { class: 'section-title', text: 'Add words' }),
+        el(
+          'div',
+          { class: 'button-row' },
+          el('button', { class: 'button small', type: 'button', text: 'Add generic word', onclick: openAddGenericWord }),
+          el('button', { class: 'button ghost small', type: 'button', text: 'Add name', onclick: openAddName }),
+        ),
+      ),
+      el('p', { class: 'field-hint', text: 'Generic words can be used in word and sentence dictation. Names are kept separate and can be used in sentences too.' }),
+    ),
+    el(
+      'section',
+      { class: 'section' },
+      el(
+        'div',
+        { class: 'section-head' },
         el('h2', { class: 'section-title', text: `Patterns (${totals.patterns})` }),
-        el('button', {
-          class: 'button small',
-          type: 'button',
-          text: 'New pattern',
-          onclick: createPattern,
-        }),
+        el('button', { class: 'button small', type: 'button', text: 'New pattern', onclick: createPattern }),
       ),
       patterns.length > 0
         ? el('ul', { class: 'list' }, ...patterns.map(patternRow))
         : el(
             'div',
             { class: 'empty' },
-            el('p', { text: 'No patterns yet. Create one for a spelling pattern your child is learning, such as "ck" or "at".' }),
-            el('p', { class: 'hint', text: 'For example: ck — duck, luck, clock.' }),
+            el('p', { text: 'No patterns yet. Create one for a spelling pattern your child is learning, such as "ck" or "th".' }),
+            el('p', { class: 'hint', text: 'When you add a generic word, you can optionally assign it to a pattern.' }),
           ),
     ),
     el(
       'section',
       { class: 'section' },
-      el('h2', { class: 'section-title', text: 'Special Words' }),
+      el('h2', { class: 'section-title', text: 'More word lists' }),
       el(
-        'a',
-        { class: 'list-row special-row', href: '#/dictionary/special' },
-        el(
-          'span',
-          { class: 'row-main' },
-          el('span', { class: 'row-title', text: 'Special Words' }),
-          el('span', {
-            class: 'row-meta',
-            text: `${totals.specialWords} ${totals.specialWords === 1 ? 'word' : 'words'} · names, places, one-offs`,
-          }),
-        ),
-        el('span', { class: 'row-chevron', text: '→', 'aria-hidden': 'true' }),
+        'ul',
+        { class: 'list' },
+        bucketRow('Names', '#/dictionary/names', totals.names, 'People and names your child knows'),
+        bucketRow('Other words', '#/dictionary/other', totals.otherWords, 'Generic words not in a spelling pattern'),
       ),
     ),
   );
@@ -189,4 +192,98 @@ async function removePattern(pattern) {
   } catch (error) {
     setStatus('error', error.message);
   }
+}
+
+function bucketRow(title, href, count, description) {
+  return el(
+    'li',
+    {},
+    el(
+      'a',
+      { class: 'list-row', href },
+      el(
+        'span',
+        { class: 'row-main' },
+        el('span', { class: 'row-title', text: title }),
+        el('span', { class: 'row-meta', text: `${count} ${count === 1 ? 'word' : 'words'} · ${description}` }),
+      ),
+      el('span', { class: 'row-chevron', text: '→', 'aria-hidden': 'true' }),
+    ),
+  );
+}
+
+const GENERIC_ROLE_OPTIONS = [
+  { value: '', label: 'Not tagged' },
+  { value: 'noun', label: 'Noun' },
+  { value: 'verb', label: 'Verb' },
+  { value: 'adjective', label: 'Adjective' },
+  { value: 'pronoun', label: 'Pronoun' },
+];
+
+const SUBTYPE_OPTIONS = [
+  { value: '', label: 'None' },
+  { value: 'thing', label: 'Thing' },
+  { value: 'animal', label: 'Animal' },
+  { value: 'person', label: 'Person' },
+  { value: 'place', label: 'Place' },
+  { value: 'food', label: 'Food' },
+  { value: 'drink', label: 'Drink' },
+  { value: 'object', label: 'Object' },
+  { value: 'subject', label: 'Subject pronoun' },
+  { value: 'object-pronoun', label: 'Object pronoun' },
+];
+
+async function openAddGenericWord() {
+  const state = getState();
+  const patternOptions = [
+    { value: '', label: 'No pattern' },
+    ...state.patterns.map((pattern) => ({ value: pattern.id, label: pattern.name })),
+  ];
+
+  const created = await formDialog({
+    title: 'Add generic word',
+    description: 'Generic words can be used in word and sentence dictation. You can optionally assign this word to a spelling pattern.',
+    fields: [
+      { name: 'text', label: 'Word', type: 'text', placeholder: 'e.g. water, theatre, chicken', required: true },
+      { name: 'patternId', label: 'Pattern (optional)', type: 'select', options: patternOptions, value: '' },
+      { name: 'role', label: 'Grammar tag (optional)', type: 'select', options: GENERIC_ROLE_OPTIONS, value: '' },
+      { name: 'nounType', label: 'Type (optional)', type: 'select', options: SUBTYPE_OPTIONS, value: '' },
+    ],
+    confirmLabel: 'Add word',
+    submit: async (values) => {
+      const rawSubtype = values.nounType === 'object-pronoun' ? 'object' : values.nounType;
+      const role = values.role || null;
+      const nounType = role === 'pronoun' && values.nounType === 'object-pronoun' ? 'object' : rawSubtype || null;
+      const { word } = await transact((s) =>
+        addWord(s, {
+          patternId: values.patternId || null,
+          text: values.text,
+          role,
+          nounType,
+        }),
+      );
+      return word;
+    },
+  });
+
+  if (created) setStatus('ok', `Added "${created.text}".`);
+}
+
+async function openAddName() {
+  const created = await formDialog({
+    title: 'Add name',
+    description: 'Names can be anything your child knows: George, Nancy, Mom, Grandma...',
+    fields: [
+      { name: 'text', label: 'Name', type: 'text', placeholder: 'e.g. Nancy', required: true },
+    ],
+    confirmLabel: 'Add name',
+    submit: async (values) => {
+      const { word } = await transact((s) =>
+        addWord(s, { patternId: null, text: values.text, role: 'name' }),
+      );
+      return word;
+    },
+  });
+
+  if (created) setStatus('ok', `Added name "${created.text}".`);
 }

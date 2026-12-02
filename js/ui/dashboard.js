@@ -6,7 +6,7 @@ const SECTIONS = [
   {
     href: '#/dictionary',
     title: 'Dictionary',
-    text: 'Group words by spelling pattern, and keep names or odd words in Special Words.',
+    text: 'Group words by spelling pattern, and keep names and other words you want to practise.',
     action: 'Open dictionary',
   },
   {
@@ -41,7 +41,7 @@ function stat(value, label) {
 export function renderDashboard(view, { state }) {
   const totals = counts(state);
   const tagged = taggedCounts(state);
-  const sentenceReady = tagged.noun + tagged.verb + tagged.adjective;
+  const sentenceReady = tagged.noun + tagged.verb + tagged.adjective + tagged.pronoun + tagged.name;
   const neverBackedUp = !state.settings?.lastBackupAt;
 
   view.replaceChildren(
@@ -64,10 +64,11 @@ export function renderDashboard(view, { state }) {
         { class: 'stat-grid' },
         stat(totals.patterns, 'Patterns'),
         stat(totals.words, 'Pattern words'),
-        stat(totals.specialWords, 'Special words'),
+        stat(totals.names, 'Names'),
+        stat(totals.otherWords, 'Other words'),
         stat(sentenceReady, 'Tagged for sentences'),
       ),
-      totals.patterns === 0 && totals.specialWords === 0
+      totals.patterns === 0 && totals.names === 0 && totals.otherWords === 0
         ? el('p', {
             class: 'hint',
             text: 'Nothing here yet. Start by adding a spelling pattern and a few words.',

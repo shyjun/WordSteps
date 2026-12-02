@@ -123,13 +123,14 @@ test('counts and patternSummary describe the dictionary', () => {
   const withWords = addWords(state, { patternId: pattern.id, texts: ['duck', 'luck'] });
   const special = addWord(withWords.state, { patternId: null, text: 'Mom', role: 'name' });
 
-  assert.deepEqual(counts(special.state), { patterns: 1, words: 2, specialWords: 1 });
+  assert.deepEqual(counts(special.state), { patterns: 1, words: 2, names: 1, otherWords: 0, specialWords: 1 });
   assert.equal(patternSummary(special.state)[0].wordCount, 2);
   assert.deepEqual(taggedCounts(special.state), {
     noun: 0,
     verb: 0,
     adjective: 0,
     name: 1,
+    pronoun: 0,
     untagged: 2,
   });
 });

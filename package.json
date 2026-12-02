@@ -1,6 +1,6 @@
 {
   "name": "wordsteps",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Parent-assisted, offline-first English vocabulary and dictation PWA.",
   "type": "module",
