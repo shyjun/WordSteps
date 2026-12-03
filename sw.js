@@ -6,7 +6,7 @@
  * the updated shell is served on the next launch.
  */
 
-const CACHE_VERSION = 'wordsteps-v1.1.1';
+const CACHE_VERSION = 'wordsteps-v1.2.0';
 
 const PRECACHE = [
   './',

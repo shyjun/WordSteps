@@ -9,6 +9,8 @@ import {
   deletePattern,
   deleteWord,
   counts,
+  importWords,
+  parseWordList,
   patternSummary,
   renamePattern,
   taggedCounts,
@@ -144,4 +146,67 @@ test('every mutation produces a fresh state and preserves schemaVersion', () => 
   assert.equal(state.words.length, 0, 'input state was not mutated');
   assert.equal(added.state.schemaVersion, 1);
   assert.ok(added.state.settings.updatedAt);
+});
+
+test('parseWordList ignores blanks and reports duplicates', () => {
+  const parsed = parseWordList('\uFEFFcat\n\nbat, Cat\nice   cream\n');
+
+  assert.deepEqual(parsed.words, ['cat', 'bat', 'ice cream']);
+  assert.deepEqual(parsed.duplicates, ['Cat']);
+  assert.equal(parsed.total, 4);
+});
+
+test('importWords creates a list and adds unique words', () => {
+  const result = importWords(createEmptyState(), {
+    patternName: 'School words',
+    texts: 'cat\nbat\nCAT\n\nice cream',
+  });
+
+  assert.equal(result.patternCreated, true);
+  assert.equal(result.pattern.name, 'School words');
+  assert.deepEqual(result.state.words.map((word) => word.text), ['cat', 'bat', 'ice cream']);
+  assert.ok(result.state.words.every((word) => word.patternId === result.pattern.id));
+  assert.equal(result.total, 4);
+  assert.equal(result.unique, 3);
+  assert.equal(result.duplicatesInFile, 1);
+  assert.equal(result.added, 3);
+  assert.equal(result.alreadyPresent, 0);
+});
+
+test('importWords reuses an existing list and skips words already there', () => {
+  const first = importWords(createEmptyState(), {
+    patternName: 'School words',
+    texts: 'cat\nbat\nCAT',
+  });
+  const second = importWords(first.state, {
+    patternName: 'school WORDS',
+    texts: 'cat\ndog\nDOG',
+  });
+
+  assert.equal(second.patternCreated, false);
+  assert.equal(second.pattern.id, first.pattern.id);
+  assert.equal(second.added, 1);
+  assert.equal(second.alreadyPresent, 1);
+  assert.equal(second.duplicatesInFile, 1);
+  assert.deepEqual(second.state.words.map((word) => word.text), ['cat', 'bat', 'dog']);
+});
+
+test('importWords can add to Other words instead of a pattern', () => {
+  const result = importWords(createEmptyState(), {
+    texts: 'come\nhere\nCOME',
+  });
+
+  assert.equal(result.pattern, null);
+  assert.equal(result.patternCreated, false);
+  assert.equal(result.added, 2);
+  assert.equal(result.duplicatesInFile, 1);
+  assert.ok(result.state.words.every((word) => word.patternId === null));
+  assert.ok(result.state.words.every((word) => word.role === null));
+});
+
+test('importWords rejects a file with no words', () => {
+  assert.throws(
+    () => importWords(createEmptyState(), { texts: '\n  \n' }),
+    (error) => error.code === 'no-words',
+  );
 });

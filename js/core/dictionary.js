@@ -86,6 +86,32 @@ export function splitWordList(text) {
     .filter(Boolean);
 }
 
+/**
+ * Parse a plain-text word file. Every non-empty line (or comma-separated
+ * entry) is a word; blank lines are ignored and repeated spellings are skipped
+ * case-insensitively. The first spelling wins, so the parent's casing is kept.
+ */
+export function parseWordList(text) {
+  const entries = splitWordList(String(text ?? '').replace(/^\uFEFF/, ''));
+  const words = [];
+  const duplicates = [];
+  const seen = new Set();
+
+  for (const entry of entries) {
+    const value = tidyText(entry);
+    const key = normalizeText(value);
+    if (!key) continue;
+    if (seen.has(key)) {
+      duplicates.push(value);
+      continue;
+    }
+    seen.add(key);
+    words.push(value);
+  }
+
+  return { words, duplicates, total: entries.length };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Patterns                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -192,6 +218,52 @@ export function addWords(state, { patternId = null, texts, role = null, nounType
 
   if (added.length > 0) next = touch(next, timestamp);
   return { state: next, added, skipped };
+}
+
+/**
+ * Import a whole plain-text word list into one list.
+ *
+ * A non-empty `patternName` creates that pattern if it does not exist yet, or
+ * reuses a matching pattern ignoring case. An empty name imports into the
+ * no-pattern "Other words" list. The input state is never mutated.
+ */
+export function importWords(state, { texts, patternName = '' }) {
+  const parsed = parseWordList(texts);
+  if (parsed.words.length === 0) fail('no-words', 'No words found in that text.');
+
+  const name = tidyText(patternName);
+  let next = state;
+  let pattern = null;
+  let patternCreated = false;
+
+  if (name) {
+    pattern = next.patterns.find(
+      (entry) => normalizeText(entry.name) === normalizeText(name),
+    ) ?? null;
+
+    if (!pattern) {
+      const created = addPattern(next, name);
+      next = created.state;
+      pattern = created.pattern;
+      patternCreated = true;
+    }
+  }
+
+  const result = addWords(next, {
+    patternId: pattern?.id ?? null,
+    texts: parsed.words,
+  });
+
+  return {
+    state: result.state,
+    pattern,
+    patternCreated,
+    total: parsed.total,
+    unique: parsed.words.length,
+    duplicatesInFile: parsed.duplicates.length,
+    added: result.added.length,
+    alreadyPresent: result.skipped.length,
+  };
 }
 
 export function updateWord(state, wordId, patch) {

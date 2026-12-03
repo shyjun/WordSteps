@@ -7,6 +7,8 @@ import {
   addPattern,
   addWord,
   deletePattern,
+  importWords,
+  parseWordList,
   patternSummary,
   counts,
   renamePattern,
@@ -17,6 +19,13 @@ import { confirmDialog, formDialog } from './dialogs.js';
 
 let viewEl = null;
 let status = null;
+let importDraft = {
+  destination: 'pattern',
+  name: 'School words',
+  fileName: '',
+  text: '',
+  preview: null,
+};
 
 export function renderDictionary(view, { state }) {
   viewEl = view;
@@ -60,6 +69,7 @@ function paint(state) {
       ),
       el('p', { class: 'field-hint', text: 'Generic words can be used in word and sentence dictation. Names are kept separate and can be used in sentences too.' }),
     ),
+    importSection(),
     el(
       'section',
       { class: 'section' },
@@ -99,6 +109,189 @@ function statusBar() {
     'aria-live': 'polite',
     text: status?.text ?? '',
   });
+}
+
+function importSection() {
+  const isPattern = importDraft.destination === 'pattern';
+  const canImport = Boolean(importDraft.text) && (importDraft.preview?.words.length ?? 0) > 0;
+
+  const destination = el(
+    'select',
+    {
+      class: 'input',
+      id: 'import-destination',
+      onchange: (event) => {
+        importDraft.destination = event.target.value;
+        status = null;
+        paint(getState());
+      },
+    },
+    el('option', { value: 'pattern', text: 'A named list' }),
+    el('option', { value: 'other', text: 'Other words' }),
+  );
+  destination.value = importDraft.destination;
+
+  const nameInput = el('input', {
+    class: 'input',
+    id: 'import-list-name',
+    type: 'text',
+    value: importDraft.name,
+    placeholder: 'School words',
+    autocomplete: 'off',
+    autocapitalize: 'words',
+    spellcheck: 'false',
+    oninput: (event) => {
+      importDraft.name = event.target.value;
+    },
+  });
+
+  const fileInput = el('input', {
+    id: 'import-words-file',
+    class: 'visually-hidden-input',
+    type: 'file',
+    accept: '.txt,text/plain',
+    onchange: handleImportFile,
+  });
+
+  return el(
+    'section',
+    { class: 'panel' },
+    el('h2', { class: 'section-title', text: 'Import from text file' }),
+    el('p', {
+      class: 'field-hint',
+      text: 'Choose a plain .txt file with one word per line. Blank lines and duplicates are skipped.',
+    }),
+    el(
+      'form',
+      { class: 'add-word', novalidate: '', onsubmit: handleImportSubmit },
+      el(
+        'div',
+        { class: 'tag-row' },
+        el(
+          'div',
+          { class: 'field' },
+          el('label', { for: 'import-destination', text: 'Add to' }),
+          destination,
+        ),
+        isPattern
+          ? el(
+              'div',
+              { class: 'field' },
+              el('label', { for: 'import-list-name', text: 'List name' }),
+              nameInput,
+            )
+          : null,
+      ),
+      el(
+        'div',
+        { class: 'field' },
+        el('label', { for: 'import-words-file', text: 'Words file' }),
+        fileInput,
+        el('label', {
+          class: 'file-picker button ghost',
+          for: 'import-words-file',
+          text: importDraft.fileName ? 'Choose another file…' : 'Choose .txt file…',
+        }),
+        el('p', {
+          class: 'field-hint',
+          'aria-live': 'polite',
+          text: importFileSummary(),
+        }),
+      ),
+      el('button', {
+        class: 'button',
+        type: 'submit',
+        text: 'Import words',
+        disabled: canImport ? null : '',
+      }),
+    ),
+  );
+}
+
+function importFileSummary() {
+  if (!importDraft.fileName || !importDraft.preview) {
+    return 'One word per line. Commas also separate words.';
+  }
+
+  const { fileName, preview } = importDraft;
+  if (preview.words.length === 0) return `${fileName} · no words found.`;
+
+  const parts = [
+    `${preview.words.length} unique ${preview.words.length === 1 ? 'word' : 'words'} from ${preview.total} ${preview.total === 1 ? 'entry' : 'entries'}`,
+  ];
+  if (preview.duplicates.length > 0) {
+    parts.push(
+      `${preview.duplicates.length} duplicate${preview.duplicates.length === 1 ? '' : 's'} skipped`,
+    );
+  }
+  return `${fileName} · ${parts.join(' · ')}`;
+}
+
+async function handleImportFile(event) {
+  const input = event.target;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const preview = parseWordList(text);
+    importDraft = { ...importDraft, fileName: file.name, text, preview };
+    status = preview.words.length === 0
+      ? { tone: 'warn', text: `No words found in ${file.name}.` }
+      : null;
+    paint(getState());
+  } catch (error) {
+    console.error(error);
+    importDraft = { ...importDraft, fileName: '', text: '', preview: null };
+    setStatus('error', 'Could not read that file.');
+  }
+}
+
+async function handleImportSubmit(event) {
+  event.preventDefault();
+
+  if (!importDraft.text || (importDraft.preview?.words.length ?? 0) === 0) {
+    setStatus('error', 'Choose a text file with at least one word first.');
+    return;
+  }
+
+  const isPattern = importDraft.destination === 'pattern';
+  const name = isPattern ? importDraft.name.trim() : '';
+  if (isPattern && !name) {
+    setStatus('error', 'Enter a name for the list.');
+    return;
+  }
+
+  try {
+    const result = await transact((state) =>
+      importWords(state, { texts: importDraft.text, patternName: name }),
+    );
+    importDraft = { ...importDraft, fileName: '', text: '', preview: null };
+    setStatus('ok', importSummary(result, name));
+  } catch (error) {
+    setStatus('error', error.message);
+  }
+}
+
+function importSummary(result, listName) {
+  const target = listName ? `"${result.pattern?.name ?? listName}"` : 'Other words';
+  const added = result.added === 0
+    ? `No new words added to ${target}`
+    : `Added ${result.added} ${result.added === 1 ? 'word' : 'words'} to ${target}`;
+
+  const skipped = [];
+  if (result.alreadyPresent > 0) {
+    skipped.push(`${result.alreadyPresent} already in the list`);
+  }
+  if (result.duplicatesInFile > 0) {
+    skipped.push(
+      `${result.duplicatesInFile} duplicate${result.duplicatesInFile === 1 ? '' : 's'} in the file`,
+    );
+  }
+
+  const created = result.patternCreated ? 'New list created. ' : '';
+  return skipped.length ? `${created}${added} · ${skipped.join(' · ')}.` : `${created}${added}.`;
 }
 
 function patternRow(pattern) {

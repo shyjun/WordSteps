@@ -11,9 +11,10 @@ and storing everything locally. No accounts, no server, no cloud.
 
 ## Status
 
-**v1.1.0** — the app runs fully offline, stores data locally in the browser,
-and can export/merge backups as plain JSON. Sentence dictation now composes
-meaningful sentences from your child's word bag.
+**v1.2.0** — the app runs fully offline, stores data locally in the browser,
+and can export/merge backups as plain JSON. Sentence dictation composes
+meaningful sentences from your child's word bag, and the Dictionary screen can
+import a plain `.txt` word file.
 
 - [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
 - [x] Phase 2 — dictionary screen (patterns, special words, tagging)
@@ -26,6 +27,7 @@ meaningful sentences from your child's word bag.
 | Area | What it does |
 | --- | --- |
 | Dictionary | Spelling-pattern groups (e.g. `ck`, `th`), Names, and other generic words. A generic word can optionally belong to a pattern. |
+| Import text | Load a plain `.txt` file of words into a named list or into Other words, skipping blanks and duplicates |
 | Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous |
 | Dictate Sentences | Meaningful sentences composed from the child's known word bag using safe grammar/compatibility rules |
 | Backup / Restore | Export everything to `wordsteps-backup.json`; merge a file back in, reporting anything skipped |
@@ -41,6 +43,11 @@ meaningful sentences from your child's word bag.
 - Add words one at a time — pressing Enter submits and leaves the cursor in the
   field — or paste a whole list, separated by newlines or commas. Duplicates in
   the same list are skipped and reported.
+- **Import a text file**: on the Dictionary screen, choose **Import from text
+  file**, pick a `.txt` file, and choose a named list or Other words. Every
+  non-empty line is one word; blank lines and duplicates are skipped. Importing
+  into an existing list name merges into that list. Imported words are untagged,
+  so add grammar tags if you want to use them for sentence dictation.
 - **Grammar tags** are optional for word dictation but important for sentence
   dictation. Use roles like noun/verb/adjective/pronoun/name and types like
   food/drink/object/animal/place. Sentence generation only uses words that fit a
@@ -206,7 +213,7 @@ js/
   app.js              boot
   core/               pure logic, no DOM and no storage
     schema.js         document shape, validation, migrations
-    dictionary.js     pattern and word rules
+    dictionary.js     pattern and word rules, plain-text import
     dictation.js      which words are available, random selection
     sentences.js      grammatical templates and sentence generation
     backup.js         export, validate, merge
@@ -218,7 +225,7 @@ js/
   ui/
     router.js         hash routes, including dictionary sub-routes
     dashboard.js      home screen
-    dictionary.js     patterns overview (create, rename, delete)
+    dictionary.js     patterns overview (create, rename, delete, import text)
     word-list.js      words inside a pattern, Names, or Other words
     dictate-words.js  word dictation setup, exercise and summary
     dictate-sentences.js  sentence dictation setup, exercise and summary

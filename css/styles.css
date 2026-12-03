@@ -949,6 +949,10 @@ textarea.input {
   margin-top: 0.25rem;
 }
 
+.field .file-picker {
+  align-self: flex-start;
+}
+
 .visually-hidden-input:focus-visible + .file-picker {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
