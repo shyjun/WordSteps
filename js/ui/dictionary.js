@@ -49,7 +49,7 @@ function paint(state) {
       el('h1', { text: 'Dictionary' }),
       el('p', {
         class: 'lead',
-        text: 'Collect words your child is learning. Add names, or add generic words and optionally put them in a spelling pattern.',
+        text: 'Collect words your child is learning. Add names, or add generic words and put them in a spelling pattern. Sentence practice recognises common words automatically.',
       }),
     ),
     statusBar(),
@@ -67,7 +67,7 @@ function paint(state) {
           el('button', { class: 'button ghost small', type: 'button', text: 'Add name', onclick: openAddName }),
         ),
       ),
-      el('p', { class: 'field-hint', text: 'Generic words can be used in word and sentence dictation. Names are kept separate and can be used in sentences too.' }),
+      el('p', { class: 'field-hint', text: 'Generic words are used in word dictation. Sentence dictation recognises common words by itself. Names are kept separate.' }),
     ),
     importSection(),
     el(
@@ -159,7 +159,7 @@ function importSection() {
     el('h2', { class: 'section-title', text: 'Import from text file' }),
     el('p', {
       class: 'field-hint',
-      text: 'Choose a plain .txt file with one word per line. Blank lines and duplicates are skipped.',
+      text: 'Choose a plain .txt file with one word per line. Blank lines and duplicates are skipped. Common words are recognised for sentence practice automatically.',
     }),
     el(
       'form',
@@ -405,27 +405,6 @@ function bucketRow(title, href, count, description) {
   );
 }
 
-const GENERIC_ROLE_OPTIONS = [
-  { value: '', label: 'Not tagged' },
-  { value: 'noun', label: 'Noun' },
-  { value: 'verb', label: 'Verb' },
-  { value: 'adjective', label: 'Adjective' },
-  { value: 'pronoun', label: 'Pronoun' },
-];
-
-const SUBTYPE_OPTIONS = [
-  { value: '', label: 'None' },
-  { value: 'thing', label: 'Thing' },
-  { value: 'animal', label: 'Animal' },
-  { value: 'person', label: 'Person' },
-  { value: 'place', label: 'Place' },
-  { value: 'food', label: 'Food' },
-  { value: 'drink', label: 'Drink' },
-  { value: 'object', label: 'Object' },
-  { value: 'subject', label: 'Subject pronoun' },
-  { value: 'object-pronoun', label: 'Object pronoun' },
-];
-
 async function openAddGenericWord() {
   const state = getState();
   const patternOptions = [
@@ -435,24 +414,17 @@ async function openAddGenericWord() {
 
   const created = await formDialog({
     title: 'Add generic word',
-    description: 'Generic words can be used in word and sentence dictation. You can optionally assign this word to a spelling pattern.',
+    description: 'Generic words work in word dictation. Sentence dictation recognises common words automatically. You can optionally assign this word to a spelling pattern.',
     fields: [
       { name: 'text', label: 'Word', type: 'text', placeholder: 'e.g. water, theatre, chicken', required: true },
       { name: 'patternId', label: 'Pattern (optional)', type: 'select', options: patternOptions, value: '' },
-      { name: 'role', label: 'Grammar tag (optional)', type: 'select', options: GENERIC_ROLE_OPTIONS, value: '' },
-      { name: 'nounType', label: 'Type (optional)', type: 'select', options: SUBTYPE_OPTIONS, value: '' },
     ],
     confirmLabel: 'Add word',
     submit: async (values) => {
-      const rawSubtype = values.nounType === 'object-pronoun' ? 'object' : values.nounType;
-      const role = values.role || null;
-      const nounType = role === 'pronoun' && values.nounType === 'object-pronoun' ? 'object' : rawSubtype || null;
       const { word } = await transact((s) =>
         addWord(s, {
           patternId: values.patternId || null,
           text: values.text,
-          role,
-          nounType,
         }),
       );
       return word;

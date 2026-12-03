@@ -35,29 +35,58 @@ test('articleFor follows sound in the common cases', () => {
   assert.equal(articleFor('one'), 'a');
 });
 
-test('no sentence can be built without tagged words', () => {
+test('common untagged words are recognised automatically', () => {
   let state = createEmptyState();
-  state = add(state, 'zebra');
+  state = add(state, 'cat');
   state = add(state, 'run');
+  state = add(state, 'hot');
 
   const readiness = sentenceReadiness(state);
-  assert.equal(readiness.viable.length, 0);
-  assert.ok(readiness.blocked.length > 0);
-  assert.deepEqual(planSentences(state, 5).sentences, []);
+  assert.ok(readiness.viable.length > 0);
+  const { sentences } = planSentences(state, 10, seeded(2));
+  assert.ok(sentences.length > 0);
+  assert.ok(sentences.some((sentence) => /The cat can run\./i.test(sentence.text)));
+  assert.ok(sentences.some((sentence) => /The cat is hot\./i.test(sentence.text)));
 });
 
-test('untagged words are never used', () => {
+test('unknown words are not used in sentences', () => {
   let state = createEmptyState();
-  state = add(state, 'I', 'pronoun', 'subject');
-  state = add(state, 'eat', 'verb');
-  state = add(state, 'banana', 'noun', 'food');
-  state = add(state, 'water'); // untagged
-  state = add(state, 'mystery'); // untagged
+  state = add(state, 'I');
+  state = add(state, 'eat');
+  state = add(state, 'banana');
+  state = add(state, 'water');
+  state = add(state, 'mystery');
 
   const { sentences } = planSentences(state, 20, seeded(1));
   assert.ok(sentences.length > 0);
   const all = sentences.map((s) => s.text.toLowerCase()).join(' ');
   assert.ok(!all.includes('mystery'));
+  assert.ok(all.includes('banana'));
+});
+
+test('unknown words do not block sentence practice', () => {
+  let state = createEmptyState();
+  for (const word of ['come', 'here', 'and', 'play', 'cat', 'run', 'hot', 'mystery', 'cpud']) {
+    state = add(state, word);
+  }
+
+  const readiness = sentenceReadiness(state);
+  assert.ok(readiness.viable.length >= 3);
+  const { sentences } = planSentences(state, 10, seeded(4));
+  assert.ok(sentences.length > 0);
+  const all = sentences.map((s) => s.text.toLowerCase()).join(' ');
+  assert.ok(!all.includes('mystery'));
+  assert.ok(!all.includes('cpud'));
+});
+
+test('plural food words are written without an article', () => {
+  let state = createEmptyState();
+  for (const word of ['I', 'eat', 'grapes']) state = add(state, word);
+
+  const { sentences } = planSentences(state, 10, seeded(8));
+  const texts = sentences.map((s) => s.text);
+  assert.ok(texts.some((text) => /I eat grapes\./i.test(text)), texts.join(' | '));
+  assert.ok(!texts.some((text) => /a grapes/i.test(text)), texts.join(' | '));
 });
 
 test('user example 1: come/here/and/play/eat/chicken/salad/drink/water', () => {

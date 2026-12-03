@@ -7,25 +7,51 @@
  * - Templates include small grammar glue (a/an/the/is/can/to/and/here/...)
  *   only as fixed frame text; the meaningful words come from the dictionary.
  * - A template is usable only when all required slots can be filled with
- *   compatible tagged words.
+ *   compatible words. Word types are inferred automatically; manual tags win.
  * - Compatibility guards prevent obvious nonsense ("drink salad", "eat water").
  * - If nothing safe can be generated, readiness explains what is missing.
  */
 
 import { capitalize, normalizeText } from './util.js';
+import {
+  effectiveTags,
+  isActionVerb,
+  isPluralNoun,
+  verbBaseForm,
+} from './word-types.js';
 
-const NAME_OR_PERSON = (w) =>
-  w.role === 'name' || w.role === 'pronoun' || (w.role === 'noun' && w.nounType === 'person');
+const NAME_OR_PERSON = (w) => {
+  const tags = effectiveTags(w);
+  return (
+    tags.role === 'name' ||
+    (tags.role === 'pronoun' && tags.nounType !== 'object') ||
+    (tags.role === 'noun' && tags.nounType === 'person')
+  );
+};
 
-const NOUN_ANY = (w) => w.role === 'noun';
-const NOUN_THING = (w) => w.role === 'noun' && ['thing', 'object'].includes(w.nounType);
-const NOUN_FOOD = (w) => w.role === 'noun' && w.nounType === 'food';
-const NOUN_DRINK = (w) => w.role === 'noun' && w.nounType === 'drink';
-const NOUN_ANIMAL = (w) => w.role === 'noun' && w.nounType === 'animal';
-const NOUN_PLACE = (w) => w.role === 'noun' && w.nounType === 'place';
-const NOUN_VISIBLE = (w) => w.role === 'noun' && ['thing', 'object', 'animal', 'food', 'drink', 'place', 'person'].includes(w.nounType);
-const VERB = (w) => w.role === 'verb';
-const ADJ = (w) => w.role === 'adjective';
+const NOUN_ANY = (w) => effectiveTags(w).role === 'noun';
+const NOUN_FOOD = (w) => {
+  const tags = effectiveTags(w);
+  return tags.role === 'noun' && tags.nounType === 'food';
+};
+const NOUN_DRINK = (w) => {
+  const tags = effectiveTags(w);
+  return tags.role === 'noun' && tags.nounType === 'drink';
+};
+const NOUN_ANIMAL = (w) => {
+  const tags = effectiveTags(w);
+  return tags.role === 'noun' && tags.nounType === 'animal';
+};
+const NOUN_VISIBLE = (w) => {
+  const tags = effectiveTags(w);
+  return (
+    tags.role === 'noun' &&
+    ['thing', 'object', 'animal', 'food', 'drink', 'place', 'person'].includes(tags.nounType)
+  );
+};
+const VERB = (w) => effectiveTags(w).role === 'verb';
+const ACTION_VERB = (w) => isActionVerb(w);
+const ADJ = (w) => effectiveTags(w).role === 'adjective';
 
 function hasWord(state, text) {
   const want = normalizeText(text);
@@ -65,7 +91,7 @@ function verbMatches(group) {
 }
 
 function verbIsIntransitive(w) {
-  if (!VERB(w)) return false;
+  if (!isActionVerb(w)) return false;
   const g = verbGroup(w);
   const t = normalizeText(w.text);
   if (t === 'come') return false; // avoids "Come here and come"
@@ -82,80 +108,102 @@ function literal(text, label = text) {
   return { literal: normalizeText(text), label: `the word "${label}"` };
 }
 
+const IS_I = (w) => {
+  const tags = effectiveTags(w);
+  return (
+    normalizeText(w.text) === 'i' &&
+    (tags.role === 'pronoun' || tags.role === null || tags.role === 'noun' || tags.role === 'name')
+  );
+};
+
+const NOUN_OWNED = (w) => {
+  const tags = effectiveTags(w);
+  return (
+    tags.role === 'noun' &&
+    ['thing', 'object', 'animal', 'food'].includes(tags.nounType)
+  );
+};
+
+function personPhrase(word) {
+  const tags = effectiveTags(word);
+  if (tags.role === 'name' || tags.role === 'pronoun') return word.text;
+  return `The ${word.text}`;
+}
+
 export const SENTENCE_TEMPLATES = [
   // --- Imperative / "come here..." patterns from user examples ---
   {
     id: 'come-here-and-verb',
     example: 'Come here and play.',
-    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'an action verb (play/run/jump...)', verbIsIntransitive)],
-    build: (p) => `Come here and ${p.verb.text}.`,
+    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'an action word like play or run', verbIsIntransitive)],
+    build: (p) => `Come here and ${baseVerb(p.verb.text)}.`,
   },
   {
     id: 'come-here-and-eat-food',
     example: 'Come here and eat salad.',
-    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'an eat verb (eat)', verbMatches('eat')), slot('food', 'a food word', NOUN_FOOD)],
-    build: (p) => `Come here and ${p.verb.text} ${nounPhrase(p.food)}.`,
+    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'the word eat', verbMatches('eat')), slot('food', 'a food word like egg', NOUN_FOOD)],
+    build: (p) => `Come here and ${baseVerb(p.verb.text)} ${nounPhrase(p.food)}.`,
   },
   {
     id: 'come-here-and-drink-drink',
     example: 'Come here and drink water.',
-    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'a drink verb (drink)', verbMatches('drink')), slot('drink', 'a drink word (water/milk...)', NOUN_DRINK)],
-    build: (p) => `Come here and ${p.verb.text} ${nounPhrase(p.drink)}.`,
+    needs: [literal('come'), literal('here'), literal('and'), slot('verb', 'the word drink', verbMatches('drink')), slot('drink', 'a drink word like water', NOUN_DRINK)],
+    build: (p) => `Come here and ${baseVerb(p.verb.text)} ${nounPhrase(p.drink)}.`,
   },
   {
     id: 'name-come-here-and-verb',
     example: 'Nancy, come here and play.',
-    needs: [slot('name', 'a name', (w) => w.role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'an action verb', verbIsIntransitive)],
-    build: (p) => `${p.name.text}, come here and ${p.verb.text}.`,
+    needs: [slot('name', 'a name', (w) => effectiveTags(w).role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'an action word', verbIsIntransitive)],
+    build: (p) => `${p.name.text}, come here and ${baseVerb(p.verb.text)}.`,
   },
   {
     id: 'name-come-here-and-eat-food',
     example: 'Nancy, come here and eat salad.',
-    needs: [slot('name', 'a name', (w) => w.role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'an eat verb (eat)', verbMatches('eat')), slot('food', 'a food word', NOUN_FOOD)],
-    build: (p) => `${p.name.text}, come here and ${p.verb.text} ${nounPhrase(p.food)}.`,
+    needs: [slot('name', 'a name', (w) => effectiveTags(w).role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'the word eat', verbMatches('eat')), slot('food', 'a food word like egg', NOUN_FOOD)],
+    build: (p) => `${p.name.text}, come here and ${baseVerb(p.verb.text)} ${nounPhrase(p.food)}.`,
   },
   {
     id: 'name-come-here-and-drink-drink',
     example: 'Nancy, come here and drink water.',
-    needs: [slot('name', 'a name', (w) => w.role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'a drink verb (drink)', verbMatches('drink')), slot('drink', 'a drink word', NOUN_DRINK)],
-    build: (p) => `${p.name.text}, come here and ${p.verb.text} ${nounPhrase(p.drink)}.`,
+    needs: [slot('name', 'a name', (w) => effectiveTags(w).role === 'name'), literal('come'), literal('here'), literal('and'), slot('verb', 'the word drink', verbMatches('drink')), slot('drink', 'a drink word like water', NOUN_DRINK)],
+    build: (p) => `${p.name.text}, come here and ${baseVerb(p.verb.text)} ${nounPhrase(p.drink)}.`,
   },
 
   // --- Simple subject-verb-object ---
   {
     id: 'i-see-thing',
     example: 'I saw a fan.',
-    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'a see/look verb (see/saw)', verbMatches('see')), slot('obj', 'a thing/animal/object to see', NOUN_VISIBLE)],
-    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.obj)}.`,
+    needs: [slot('subj', 'the word "I"', IS_I), slot('verb', 'a looking word like see', verbMatches('see')), slot('obj', 'something to see, like a cat', NOUN_VISIBLE)],
+    build: (p) => `${p.subj.text} ${verbForI(p.verb.text)} ${nounPhrase(p.obj)}.`,
   },
   {
     id: 'i-eat-food',
     example: 'I eat a banana.',
-    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'an eat verb (eat)', verbMatches('eat')), slot('food', 'a food word', NOUN_FOOD)],
-    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.food)}.`,
+    needs: [slot('subj', 'the word "I"', IS_I), slot('verb', 'the word eat', verbMatches('eat')), slot('food', 'a food word like egg', NOUN_FOOD)],
+    build: (p) => `${p.subj.text} ${verbForI(p.verb.text)} ${nounPhrase(p.food)}.`,
   },
   {
     id: 'i-drink-drink',
     example: 'I drink water.',
-    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'a drink verb (drink)', verbMatches('drink')), slot('drink', 'a drink word', NOUN_DRINK)],
-    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.drink)}.`,
+    needs: [slot('subj', 'the word "I"', IS_I), slot('verb', 'the word drink', verbMatches('drink')), slot('drink', 'a drink word like water', NOUN_DRINK)],
+    build: (p) => `${p.subj.text} ${verbForI(p.verb.text)} ${nounPhrase(p.drink)}.`,
   },
   {
     id: 'i-cut-food',
     example: 'I cut a banana.',
-    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'a cut verb (cut)', verbMatches('cut')), slot('food', 'a food word', NOUN_FOOD)],
-    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.food)}.`,
+    needs: [slot('subj', 'the word "I"', IS_I), slot('verb', 'the word cut', verbMatches('cut')), slot('food', 'a food word like egg', NOUN_FOOD)],
+    build: (p) => `${p.subj.text} ${verbForI(p.verb.text)} ${nounPhrase(p.food)}.`,
   },
   {
     id: 'i-have-thing',
     example: 'I have a mug.',
-    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'have (verb)', (w) => VERB(w) && normalizeText(w.text) === 'have'), slot('obj', 'a thing/object', (w) => NOUN_ANY(w) && w.nounType !== 'drink')],
-    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.obj)}.`,
+    needs: [slot('subj', 'the word "I"', IS_I), slot('verb', 'the word have', (w) => VERB(w) && normalizeText(w.text) === 'have'), slot('obj', 'a thing, like a cup', NOUN_OWNED)],
+    build: (p) => `${p.subj.text} ${verbForI(p.verb.text)} ${nounPhrase(p.obj)}.`,
   },
   {
     id: 'name-has-thing',
     example: 'Nancy has a mug.',
-    needs: [slot('name', 'a name', (w) => w.role === 'name'), slot('verb', 'has (verb)', (w) => VERB(w) && normalizeText(w.text) === 'has'), slot('obj', 'a thing/object', (w) => NOUN_ANY(w) && w.nounType !== 'drink')],
+    needs: [slot('name', 'a name', (w) => effectiveTags(w).role === 'name'), slot('verb', 'the word has', (w) => VERB(w) && normalizeText(w.text) === 'has'), slot('obj', 'a thing, like a cup', NOUN_OWNED)],
     build: (p) => `${p.name.text} ${p.verb.text} ${nounPhrase(p.obj)}.`,
   },
 
@@ -163,45 +211,46 @@ export const SENTENCE_TEMPLATES = [
   {
     id: 'person-can-verb',
     example: 'Nancy can play.',
-    needs: [slot('subj', 'a name or person', NAME_OR_PERSON), slot('verb', 'a verb', VERB)],
-    build: (p) => `${p.subj.text} can ${baseVerb(p.verb.text)}.`,
+    needs: [slot('subj', 'a name or person', NAME_OR_PERSON), slot('verb', 'an action word', ACTION_VERB)],
+    build: (p) => `${personPhrase(p.subj)} can ${baseVerb(p.verb.text)}.`,
   },
   {
     id: 'animal-can-verb',
     example: 'The duck can swim.',
-    needs: [slot('animal', 'an animal (noun)', NOUN_ANIMAL), slot('verb', 'a verb', VERB)],
+    needs: [slot('animal', 'an animal word like cat', NOUN_ANIMAL), slot('verb', 'an action word', ACTION_VERB)],
     build: (p) => `The ${p.animal.text} can ${baseVerb(p.verb.text)}.`,
   },
   {
     id: 'animal-is-adjective',
     example: 'The cat is big.',
-    needs: [slot('animal', 'an animal (noun)', NOUN_ANIMAL), slot('adj', 'an adjective', ADJ)],
+    needs: [slot('animal', 'an animal word like cat', NOUN_ANIMAL), slot('adj', 'a describing word like hot', ADJ)],
     build: (p) => `The ${p.animal.text} is ${p.adj.text}.`,
   },
   {
     id: 'i-like-food',
     example: 'I like chicken.',
-    needs: [slot('subj', 'the word "I" (pronoun)', (w) => normalizeText(w.text) === 'i' && ['pronoun', 'noun', null, 'name'].includes(w.role)), slot('verb', 'like/love (verb)', (w) => VERB(w) && ['like', 'love'].includes(normalizeText(w.text))), slot('food', 'a food word', NOUN_FOOD)],
-    build: (p) => `${p.subj.text} ${p.verb.text} ${nounPhrase(p.food)}.`,
+    needs: [slot('subj', 'the word "I"', IS_I), slot('verb', 'the word like or love', (w) => VERB(w) && ['like', 'love'].includes(normalizeText(w.text))), slot('food', 'a food word like egg', NOUN_FOOD)],
+    build: (p) => `${p.subj.text} ${verbForI(p.verb.text)} ${nounPhrase(p.food)}.`,
   },
   {
     id: 'see-thing',
     example: 'I see a bag.',
-    needs: [slot('subj', 'the word "I"', (w) => normalizeText(w.text) === 'i' && (w.role === 'pronoun' || w.role === null || w.role === 'noun')), slot('verb', 'see/look verb', verbMatches('see')), slot('obj', 'a thing to see', (w) => NOUN_ANY(w))],
-    build: (p) => `${p.subj.text} ${baseVerb(p.verb.text)} ${nounPhrase(p.obj)}.`,
+    needs: [slot('subj', 'the word "I"', IS_I), slot('verb', 'a looking word like see', verbMatches('see')), slot('obj', 'something to see, like a cat', NOUN_ANY)],
+    build: (p) => `${p.subj.text} ${verbForI(p.verb.text)} ${nounPhrase(p.obj)}.`,
   },
 ];
 
-function baseVerb(text) {
-  const v = normalizeText(text);
-  // Keep common irregular/simple forms as-is; most are already base.
-  if (v === 'saw') return 'see';
-  if (v === 'ate') return 'eat';
-  if (v === 'drank') return 'drink';
-  if (v === 'has' || v === 'had') return 'have';
-  if (v.endsWith('ies') && v.length > 3) return `${v.slice(0, -3)}y`;
-  if (v.endsWith('s') && !v.endsWith('ss') && v.length > 2) return v.slice(0, -1);
+function verbForI(text) {
+  const key = normalizeText(text);
+  if (key === 'has') return 'have';
+  if (key.endsWith('ies') && key.length > 3) return `${key.slice(0, -3)}y`;
+  if (key.endsWith('es') && key.length > 2) return key.slice(0, -2);
+  if (key.endsWith('s') && !key.endsWith('ss') && key.length > 2) return key.slice(0, -1);
   return text;
+}
+
+function baseVerb(text) {
+  return verbBaseForm(text);
 }
 
 function nounPhrase(word) {
@@ -209,7 +258,8 @@ function nounPhrase(word) {
   const t = normalizeText(word.text);
   const mass = new Set(['water', 'milk', 'juice', 'rice', 'bread', 'soup', 'tea', 'coffee']);
   if (mass.has(t)) return word.text;
-  if (word.nounType === 'drink' && t.length > 0) return word.text;
+  if (isPluralNoun(word.text)) return word.text;
+  if (effectiveTags(word).nounType === 'drink' && t.length > 0) return word.text;
   return `${articleFor(word.text)} ${word.text}`;
 }
 

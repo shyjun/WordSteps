@@ -2,8 +2,9 @@
  * Dictate Sentences: setup, exercise and summary.
  *
  * Sentences come only from the template engine, so the screen never invents
- * grammar. When the tagged vocabulary is too thin, setup explains what to add
- * instead of showing a useless exercise.
+ * grammar. Common words are recognised automatically; when the vocabulary is
+ * too thin, setup explains what kinds of words to add instead of showing a
+ * useless exercise.
  */
 
 import {
@@ -60,9 +61,9 @@ function paintSetup(state) {
       el(
         'section',
         { class: 'panel' },
-        el('h2', { class: 'section-title', text: 'Not enough tagged words yet' }),
+        el('h2', { class: 'section-title', text: 'Not enough sentence words yet' }),
         el('p', {
-          text: 'Sentences only use words with a grammar tag, so the app can be sure the sentence makes sense. Add the tags below in the dictionary and come back.',
+          text: 'WordSteps recognises everyday words automatically — action words, animals, food, people, places, and describing words. Add a few words below in the dictionary and come back.',
         }),
         missingList(readiness),
         el('a', { class: 'button', href: '#/dictionary', text: 'Open dictionary' }),
@@ -116,7 +117,7 @@ function paintSetup(state) {
     ),
     el('p', {
       class: 'field-hint',
-      text: 'Only tagged words are used. Small words like "the", "is" and "can" come from the sentence pattern.',
+      text: 'Words are recognised automatically. Small words like "the", "is" and "can" come from the sentence pattern.',
     }),
     readiness.blocked.length > 0 ? missingHint(readiness) : null,
     errorText ? el('p', { class: 'status error', role: 'alert', text: errorText }) : null,
@@ -177,7 +178,7 @@ function startFromSetup(rawCount, capacity) {
   const { sentences } = planSentences(state, count);
 
   if (sentences.length === 0) {
-    setupError = 'No sentence fits the words tagged so far. Add more tags in the dictionary.';
+    setupError = 'No sentence fits the words so far. Add a few everyday words to the dictionary.';
     paintSetup(state);
     return;
   }
@@ -282,7 +283,7 @@ function paintExercise(state) {
         type: 'button',
         text: 'Another sentence',
         disabled: canSwap ? null : '',
-        title: canSwap ? 'Replace this sentence with a different one' : 'No other sentence fits the words tagged so far',
+        title: canSwap ? 'Replace this sentence with a different one' : 'No other sentence fits the words so far',
         onclick: swapCurrent,
       }),
       el('button', {
@@ -425,7 +426,7 @@ function startSession(count) {
   if (sentences.length === 0) {
     session = null;
     finished = false;
-    setupError = 'No sentence fits the words tagged so far. Add more tags in the dictionary.';
+    setupError = 'No sentence fits the words so far. Add a few everyday words to the dictionary.';
     paintSetup(state);
     return;
   }

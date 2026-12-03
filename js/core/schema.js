@@ -12,9 +12,9 @@
  * Words reference a pattern with `patternId`. `patternId: null` means the word
  * is not in a spelling pattern (a name, or another generic word).
  *
- * `role` / `nounType` are optional grammatical tags. Sentence generation only
- * uses words that carry a role, so the app can never build "The mom is on the
- * school." Words without a role are still usable for word dictation.
+ * `role` / `nounType` are optional manual overrides. Sentence generation infers
+ * common words automatically (see js/core/word-types.js), so parents can add
+ * plain vocabulary. A manual tag still wins when present.
  */
 
 export const SCHEMA_VERSION = 1;

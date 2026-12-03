@@ -11,16 +11,19 @@ and storing everything locally. No accounts, no server, no cloud.
 
 ## Status
 
-**v1.2.0** — the app runs fully offline, stores data locally in the browser,
+**v1.3.0** — the app runs fully offline, stores data locally in the browser,
 and can export/merge backups as plain JSON. Sentence dictation composes
-meaningful sentences from your child's word bag, and the Dictionary screen can
-import a plain `.txt` word file.
+meaningful sentences from your child's word bag and recognises everyday words
+automatically, so a plain word list is enough. The Dictionary screen can import
+a plain `.txt` word file.
 
 - [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
-- [x] Phase 2 — dictionary screen (patterns, special words, tagging)
+- [x] Phase 2 — dictionary screen (patterns, special words, automatic word typing)
 - [x] Phase 3 — word dictation (pattern and all-words, reveal, progress)
 - [x] Phase 4 — sentence dictation (templates, grammar-safe slots)
 - [x] Phase 5 — backup / restore screen, polish, v1.0.0
+- [x] Phase 6 — v1.2.0: text-file import
+- [x] Phase 7 — v1.3.0: automatic word typing for sentence dictation
 
 ## Features
 
@@ -46,12 +49,14 @@ import a plain `.txt` word file.
 - **Import a text file**: on the Dictionary screen, choose **Import from text
   file**, pick a `.txt` file, and choose a named list or Other words. Every
   non-empty line is one word; blank lines and duplicates are skipped. Importing
-  into an existing list name merges into that list. Imported words are untagged,
-  so add grammar tags if you want to use them for sentence dictation.
-- **Grammar tags** are optional for word dictation but important for sentence
-  dictation. Use roles like noun/verb/adjective/pronoun/name and types like
-  food/drink/object/animal/place. Sentence generation only uses words that fit a
-  safe, compatible pattern.
+  into an existing list name merges into that list. Imported words are plain
+  vocabulary and work with both word and sentence dictation straight away.
+- **Sentence typing is automatic.** WordSteps recognises common animals, food,
+  drinks, people, places, things, actions and describing words from a bundled
+  offline word list, including simple plurals and verb forms. Unknown or
+  ambiguous spellings stay available for word dictation but are left out of
+  sentences rather than forced into a nonsense one. Manual tags from older
+  versions still work as overrides.
 - Deleting a pattern deletes the words inside it. Deleting a word affects only
   that list; the same spelling can exist in another pattern or in Names/Other words.
 
@@ -86,12 +91,13 @@ import a plain `.txt` word file.
   safe grammar and compatibility rules. It’s not free-form AI: a sentence is
   only generated when the required words and compatible word types exist.
 - The engine uses the whole word bag: spelling patterns, Names, and Other words.
-  This lets you build sentences like `Come here and drink water` or
-  `Nancy, come here and eat salad`, as long as the needed words are present and
-  tagged compatibly.
-- **Tagging matters**. Mark words as noun/verb/adjective/pronoun/name and give
-  nouns a type like food/drink/object/animal/place. This prevents nonsense like
-  `eat water` or `drink salad`.
+  This lets you build sentences like `Come here and play` or
+  `The cat can run`, as long as the needed words are present.
+- **No tagging needed.** WordSteps infers whether a word is an animal, food,
+  drink, person, place, thing, action or describing word using a bundled
+  offline lexicon. It also understands simple plurals (`grapes`) and common
+  verb forms (`ran`, `saw`, `playing`). Unknown words are skipped in sentences
+  but remain usable in word dictation.
 - Some common function words can be used as literal words when present in the
   dictionary (`come`, `here`, `and`...). Small grammar glue like articles may be
   added by the template where needed.
@@ -153,16 +159,18 @@ is a single versioned document:
 
 - `patternId: null` means the word is not in a spelling pattern (it may be a Name or another generic word).
 - A word appears at most once per list, compared case-insensitively.
-- `role` is one of `noun`, `verb`, `adjective`, `name`, `pronoun`, or `null` (untagged).
+- `role` is one of `noun`, `verb`, `adjective`, `name`, `pronoun`, or `null` (no manual override; inferred automatically).
   `nounType` is a subtype/kind such as `thing`, `animal`, `person`, `place`, `food`, `drink`, `object`, `subject`, or `null`.
 
-### Why grammar tags exist
+### How automatic word typing works
 
 Sentence generation must never produce "The mom is on the school." Templates have
-slots with a grammatical role, and only words tagged with a matching role can
-fill them. Untagged words still work for word dictation; the sentence screen
-explains what is missing instead of guessing. Tags are optional and added by the
-parent when entering a word.
+slots with a grammatical role, and a word only fills a slot when its inferred
+(or manually overridden) type matches. Types come from a compact lexicon
+generated from WordNet 3.1 plus curated early-learner words; function words and
+common names are handled by rules. Unknown or ambiguous words still work for
+word dictation, but the sentence screen leaves them out and explains what kinds
+of words are missing. Parents never have to tag words.
 
 ## Backup format
 
