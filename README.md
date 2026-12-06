@@ -39,12 +39,12 @@ field for anything else you want to remember. The dictionaries never mix.
 
 ## Status
 
-**v2.2.0** — multiple profiles, each with their own dictionary, patterns and
+**v2.2.1** — multiple profiles, each with their own dictionary, patterns and
 practice. Backups contain every profile in one plain JSON file, and older
 single-dictionary backups still import. Sentence dictation recognises everyday
 words automatically, so a plain word list is enough. Word lists can be shown in
-added or alphabetical order, and exercise exit buttons require a short
-press-and-hold.
+added or alphabetical order, exercise exit buttons require a short
+press-and-hold, and word dictation starts from **All words** by default.
 
 Release history:
 
@@ -58,6 +58,7 @@ Release history:
 - [x] Phase 8 — v2.0.0: multiple profiles with separate dictionaries
 - [x] Phase 9 — v2.1.0: alphabetical or added-order word lists
 - [x] Phase 10 — v2.2.0: hold-to-confirm exercise exit buttons
+- [x] Phase 11 — v2.2.1: All words is the default dictation source
 
 ## Features
 
@@ -67,7 +68,7 @@ Release history:
 | Dictionary | Spelling-pattern lists (`ck`, `th`, …), Names, and Other words. A generic word can optionally belong to a pattern. |
 | Word order | Show any list in added order (the teaching order) or A–Z. Display only — storage and dictation are unaffected. |
 | Add words | One at a time, many at once, paste a list, or import a `.txt` file. Duplicates are skipped and reported. |
-| Dictate Words | Choose a pattern or the whole dictionary, choose how many words, then step through them with reveal, next and previous. |
+| Dictate Words | All words is the default; switch to a pattern if you want to drill one group, choose how many words, then step through them with reveal, next and previous. |
 | Dictate Sentences | Sentences composed from the learner's known words using safe grammar and compatibility rules. |
 | Backup / Restore | Export every profile to `wordsteps-backup.json`; merge a file back in, with a report of anything skipped. |
 | Offline | A service worker precaches the whole app; IndexedDB holds the data. |
@@ -153,8 +154,9 @@ vocabulary and work with both word and sentence dictation immediately.
 
 ### Word dictation
 
-- Pick **A spelling pattern** or **All words**, then how many words to practise.
-  Ask for more than exist and the exercise uses everything available.
+- **All words** is selected by default. Switch to **A spelling pattern** if you
+  want to drill one group, such as `ck`. Then choose how many words to practise;
+  ask for more than exist and the exercise uses everything available.
 - Each word appears at most once per exercise and the order is randomised. In
   **All words**, a spelling that exists in two patterns is practised once.
 - The word starts hidden because the learner can see the screen. Tap **Reveal

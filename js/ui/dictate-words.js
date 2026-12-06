@@ -18,7 +18,7 @@ import { holdButton } from './hold-button.js';
 let viewEl = null;
 let session = null;
 let finished = false;
-let setup = { mode: 'pattern', patternId: null, count: 10 };
+let setup = { mode: 'all', patternId: null, count: 10 };
 let setupError = null;
 let keyHandler = null;
 
@@ -83,8 +83,8 @@ function paintSetup(state) {
     el(
       'div',
       { class: 'radio-list' },
-      modeOption('pattern', 'A spelling pattern', 'Practise one word group, such as "ck".', patterns.length === 0),
       modeOption('all', 'All words', 'Everything in the dictionary, including names and other words.', false),
+      modeOption('pattern', 'A spelling pattern', 'Practise one word group, such as "ck".', patterns.length === 0),
     ),
     patterns.length === 0
       ? el('p', { class: 'field-hint', text: 'No patterns have words yet, so use All words.' })

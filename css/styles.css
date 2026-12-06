@@ -45,6 +45,11 @@
   box-sizing: border-box;
 }
 
+/* Component display rules must not defeat the HTML `hidden` attribute. */
+[hidden] {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
