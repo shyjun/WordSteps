@@ -4,31 +4,58 @@
 
 **Try it live:** <https://shyjun.github.io/WordSteps/>
 
-WordSteps is a parent-assisted English learning app for young children. A parent
-keeps a list of the words each child has learned, then uses the app to run word
-and sentence dictation exercises using only that child's vocabulary. Several
-children can use one device, each with their own separate dictionary.
+WordSteps is an offline-first English vocabulary and dictation app. You keep the
+words a learner has been taught, then run word or sentence dictation using only
+those words. Several separate dictionaries can live on the same device, and one
+file backs all of them up.
 
 It is a Progressive Web App: installable, fully offline after the first load,
-and storing everything locally. No accounts, no server, no cloud.
+and storing everything in the browser. No accounts, no server, no tracking.
+
+## Who it is for
+
+- **Parents** helping one child, or several children who each need their own
+  word list and their own practice.
+- **Teachers** who keep a dictionary per class — for example 1st standard and
+  4th standard — and use it for dictation, revision or a quick spelling test.
+- **Tutors** with a separate list for each learner.
+
+The interface calls each profile a **child**. A profile can just as easily be a
+class or a group: enter `1st standard` as the name and use the optional grade
+field for anything else you want to remember. The dictionaries never mix.
+
+## At a glance
+
+- Multiple independent profiles on one device, switching instantly
+- Spelling-pattern lists, Names, and Other words
+- Word dictation with the word hidden until you reveal it, and no repeats in an
+  exercise
+- Sentence dictation composed from the learner's own words, with safe grammar
+- **Hold to finish** and **Hold to end**, so a stray tap cannot end an exercise
+- Word lists in **Added order** or **A–Z**, remembered per device
+- One backup file containing every profile, with a dry-run restore report
+- Plain `.txt` import for a whole week's spelling list
+- Fully offline; no data leaves the device
 
 ## Status
 
-**v2.2.0** — the app supports multiple children, each with their own separate
-dictionary, spelling patterns and practice. Everything still runs fully offline
-and stores data locally in the browser. Backups contain every child in one
-plain JSON file, and older single-dictionary backups still import. Sentence
-dictation composes meaningful sentences from the active child's word bag and
-recognises everyday words automatically, so a plain word list is enough.
+**v2.2.0** — multiple profiles, each with their own dictionary, patterns and
+practice. Backups contain every profile in one plain JSON file, and older
+single-dictionary backups still import. Sentence dictation recognises everyday
+words automatically, so a plain word list is enough. Word lists can be shown in
+added or alphabetical order, and exercise exit buttons require a short
+press-and-hold.
 
-- [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
-- [x] Phase 2 — dictionary screen (patterns, special words, automatic word typing)
-- [x] Phase 3 — word dictation (pattern and all-words, reveal, progress)
-- [x] Phase 4 — sentence dictation (templates, grammar-safe slots)
+Release history:
+
+- [x] Phase 1 — project shell, storage, data model, backup logic, tests
+- [x] Phase 2 — dictionary screen: patterns, names, other words
+- [x] Phase 3 — word dictation: pattern or all words, reveal, progress
+- [x] Phase 4 — sentence dictation: templates with grammar-safe slots
 - [x] Phase 5 — backup / restore screen, polish, v1.0.0
 - [x] Phase 6 — v1.2.0: text-file import
 - [x] Phase 7 — v1.3.0: automatic word typing for sentence dictation
-- [x] Phase 8 — v2.0.0: multiple children, each with a separate dictionary
+- [x] Phase 8 — v2.0.0: multiple profiles with separate dictionaries
 - [x] Phase 9 — v2.1.0: alphabetical or added-order word lists
 - [x] Phase 10 — v2.2.0: hold-to-confirm exercise exit buttons
 
@@ -36,124 +63,35 @@ recognises everyday words automatically, so a plain word list is enough.
 
 | Area | What it does |
 | --- | --- |
-| Children | Pick whose dictionary to use, or add another child. Each child has a separate word list, spelling patterns and practice. |
-| Dictionary | Spelling-pattern groups (e.g. `ck`, `th`), Names, and other generic words. A generic word can optionally belong to a pattern. |
-| Import text | Load a plain `.txt` file of words into a named list or into Other words, skipping blanks and duplicates |
-| Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous |
-| Dictate Sentences | Meaningful sentences composed from the active child's known word bag using safe grammar/compatibility rules |
-| Backup / Restore | Export every child to `wordsteps-backup.json`; merge a file back in, reporting anything skipped |
-| Offline | Service worker precaches the app; IndexedDB holds the data |
+| Profiles | Pick whose dictionary to use, or add another. Each one has its own words, patterns and practice. |
+| Dictionary | Spelling-pattern lists (`ck`, `th`, …), Names, and Other words. A generic word can optionally belong to a pattern. |
+| Word order | Show any list in added order (the teaching order) or A–Z. Display only — storage and dictation are unaffected. |
+| Add words | One at a time, many at once, paste a list, or import a `.txt` file. Duplicates are skipped and reported. |
+| Dictate Words | Choose a pattern or the whole dictionary, choose how many words, then step through them with reveal, next and previous. |
+| Dictate Sentences | Sentences composed from the learner's known words using safe grammar and compatibility rules. |
+| Backup / Restore | Export every profile to `wordsteps-backup.json`; merge a file back in, with a report of anything skipped. |
+| Offline | A service worker precaches the whole app; IndexedDB holds the data. |
 
-## Using children
+## Quick start
 
-- The app opens on the **Children** screen. Choose a child to open their
-  dashboard, or choose **Add child** to create a new one.
-- Each child has their own dictionary. Words, patterns, names, word dictation
-  and sentence practice never mix between children.
-- **Add child** asks for a name and an optional grade or class. Creating a child
-  makes them current and starts with an empty dictionary.
-- The **current child** is shown in the header on every screen. Tap it to switch.
-- **Rename** changes a child's name or grade. **Delete** permanently removes that
-  child and their dictionary after typing the name to confirm.
-- If you have existing data from an older version, it is kept as a child called
-  **“My child”**. Rename it from the Children screen so it is easy to recognise.
-  Nothing is lost during the upgrade.
+### Use the live app
 
-## Using the dictionary
+Open <https://shyjun.github.io/WordSteps/>. Data is stored in that browser on
+that device, so a different browser or device starts empty until you restore a
+backup.
 
-- **Two word types**: add a **Generic word** or a **Name**. Names (Nancy, George)
-  are kept in the Names list. Generic words can be assigned to a spelling pattern
-  (`ck`, `th`, etc.) or left as “Other words”.
-- **Find words quickly**: switch the word list between **Added order** (the order
-  you added them, also the teaching order) and **A–Z**. Sorting only changes the
-  screen; the saved dictionary order and dictation are unchanged. The choice is
-  remembered on this device.
-- Words inside a pattern are kept **in the order you add them**, so the list can
-  follow the order they are taught at school. Patterns themselves are sorted A–Z.
-- Add words one at a time — pressing Enter submits and leaves the cursor in the
-  field — or paste a whole list, separated by newlines or commas. Duplicates in
-  the same list are skipped and reported.
-- **Import a text file**: on the Dictionary screen, choose **Import from text
-  file**, pick a `.txt` file, and choose a named list or Other words. Every
-  non-empty line is one word; blank lines and duplicates are skipped. Importing
-  into an existing list name merges into that list. Imported words are plain
-  vocabulary and work with both word and sentence dictation straight away.
-- **Sentence typing is automatic.** WordSteps recognises common animals, food,
-  drinks, people, places, things, actions and describing words from a bundled
-  offline word list, including simple plurals and verb forms. Unknown or
-  ambiguous spellings stay available for word dictation but are left out of
-  sentences rather than forced into a nonsense one. Manual tags from older
-  versions still work as overrides.
-- Deleting a pattern deletes the words inside it. Deleting a word affects only
-  that list; the same spelling can exist in another pattern or in Names/Other words.
+### Install it
 
-## Using word dictation
+- **Android (Chrome):** menu → *Add to Home screen* / *Install app*.
+- **Desktop (Chrome/Edge):** use the install icon in the address bar.
+- **iPhone/iPad (Safari):** Share → *Add to Home Screen*. Works, though iOS is
+  not the primary target.
+- **Firefox desktop:** install support is limited; the app still works in a tab.
 
-- Pick **one pattern** or **all words**, then how many words to practise. If you
-  ask for more than exist, the exercise uses everything available.
-- Each word appears once per exercise and the order is randomised.
-- The word starts hidden because the child can see the screen. Tap **Reveal
-  word**, read it aloud, then **Hide word** while your child writes.
-- **Previous** and **Next** move without revealing the word again; **Restart**
-  starts the same set from the beginning; **Hold to finish** shows a summary.
-  On a keyboard, ← and → move and Space reveals.
-- **Finish** and **End exercise** require a short press-and-hold, so a quick
-  accidental tap does not end the exercise. Touch, mouse, and holding
-  Space/Enter all work.
+Installation and offline mode need HTTPS or `localhost`. Any static host works:
+GitHub Pages, Netlify, Cloudflare Pages, or a folder on your own server.
 
-## Using backup / restore
-
-- **Export** downloads `wordsteps-backup.json`, a plain JSON file you can keep on
-  a USB drive, cloud folder, or send to another device. Every child is included
-  in the same file. Export also records the last backup date on this device.
-- **Restore / merge** validates the file first. If it is broken, not a WordSteps
-  backup, or from a newer schema version, it is rejected with a readable message.
-- New backups contain all children. Children are matched by id first, then by
-  name, so the same child restored on another device merges instead of being
-  duplicated.
-- **Older single-dictionary backups still import.** Choose which child to merge
-  the words into, or let WordSteps create a “Restored child” when there is no
-  child yet.
-- Merge never overwrites existing data. Matching is by id, then by normalised
-  pattern name; duplicate words in the same list (ignoring case/whitespace) are
-  skipped.
-- Before anything is written, the app shows a dry-run report: how many children,
-  patterns and words will be added or skipped. You confirm to apply it, and the
-  final report lists anything skipped.
-
-## Using sentence dictation
-
-- Sentences are composed from the **words in your child’s dictionary** using
-  safe grammar and compatibility rules. It’s not free-form AI: a sentence is
-  only generated when the required words and compatible word types exist.
-- The engine uses the whole word bag: spelling patterns, Names, and Other words.
-  This lets you build sentences like `Come here and play` or
-  `The cat can run`, as long as the needed words are present.
-- **No tagging needed.** WordSteps infers whether a word is an animal, food,
-  drink, person, place, thing, action or describing word using a bundled
-  offline lexicon. It also understands simple plurals (`grapes`) and common
-  verb forms (`ran`, `saw`, `playing`). Unknown words are skipped in sentences
-  but remain usable in word dictation.
-- Some common function words can be used as literal words when present in the
-  dictionary (`come`, `here`, `and`...). Small grammar glue like articles may be
-  added by the template where needed.
-- Choose how many sentences; ask for more than can be safely formed and the
-  exercise uses what is available. Sentences within one exercise are distinct.
-- The sentence starts hidden. Tap **Reveal sentence**, read it aloud, then
-  **Hide sentence** while your child writes. **Another sentence** swaps the
-  current one for a different safe sentence.
-- **Previous**, **Next**, **Restart** and **Finish** work as in word dictation,
-  including the ← / → / Space shortcuts. **Hold to finish** and **Hold to end**
-  protect the session from accidental taps.
-
-## Technology
-
-Plain HTML, CSS and JavaScript (ES modules), IndexedDB, a web app manifest and a
-service worker. No framework, no bundler, no runtime dependencies. Node is only
-used for the test runner (`node:test`) and there is a single `package.json` script
-to start a local static server.
-
-## Run locally
+### Run it locally
 
 A local server is required — service workers and ES modules do not run from
 `file://`.
@@ -162,28 +100,108 @@ A local server is required — service workers and ES modules do not run from
 python3 -m http.server 8080     # or: npm start
 ```
 
-Open <http://localhost:8080>.
+Open <http://localhost:8080>. Run the tests with `npm test`.
 
-Run the tests with:
+## Using WordSteps
 
-```bash
-npm test
-```
+### Profiles
 
-## Install as an app
+- The app opens on **Children**. Choose a profile to open its dashboard, or
+  choose **Add child** to create a new one.
+- Adding a profile asks for a name and an optional grade or class. The new
+  profile becomes active and starts with an empty dictionary.
+- Words, patterns, names, word dictation and sentence practice never mix
+  between profiles.
+- The active profile is shown in the header on every screen. Tap it to switch.
+- **Rename** changes the name or the grade note. **Delete** permanently removes
+  that profile and its dictionary, after you type the name to confirm.
+- Dictionary, word dictation and sentence dictation need an active profile.
+  Backup / Restore stays reachable without one, so a backup can be restored on
+  a fresh device first.
+- Upgrading from v1.x keeps your existing dictionary under a profile called
+  **“My child”**. Rename it from the Children screen; nothing is lost.
 
-- **Android (Chrome):** open the site, then menu → *Add to Home screen* / *Install app*.
-- **Desktop (Chrome/Edge):** use the install icon in the address bar.
-- **Firefox desktop:** PWA installation is limited; the app still works in a tab.
-- **iOS/Safari:** not a primary target; the app still works in Safari.
+### Dictionary
 
-Installation and offline mode require HTTPS (or `localhost`). Any static host
-works — GitHub Pages, Netlify, Cloudflare Pages, or a folder on your own server.
+- **Patterns** group words by spelling rule. Create, rename and delete them on
+  the Dictionary screen. Patterns are listed A–Z. The words inside keep their
+  added order unless you switch the display to A–Z.
+- **Names** is its own list for people (Nancy, George). Names are tagged as
+  names and can appear in sentences.
+- **Other words** holds generic vocabulary that is not in a pattern yet.
+- Add a word and press Enter: it submits and leaves the cursor in the field, so
+  you can type a whole list quickly. **Add many at once** accepts one word per
+  line or comma-separated entries.
+- Duplicates within the same list are skipped, ignoring case and surrounding
+  spaces, and the screen tells you how many were skipped. The same spelling can
+  exist in different lists or different profiles.
+- **Edit** changes a word's text, or moves it to another pattern. **Delete**
+  removes only that word.
+- Deleting a pattern deletes the words inside it.
+- **Switch order**: every word list has **Added order** and **A–Z** buttons. A
+  tick marks the current choice. A–Z ignores case and understands numbers, so
+  `word 2` comes before `word 10`. The choice is remembered on the device and
+  only affects what is displayed.
 
-## How data is stored
+### Importing a text file
 
-All data lives in IndexedDB in this browser, on this device. The saved document
-holds every child, plus which child is currently active:
+On the Dictionary screen, choose **Import from text file**, then pick a `.txt`
+file. Choose a named list or Other words. Every non-empty line is one word, and
+commas also separate words. Blank lines and duplicates are skipped. Importing
+into an existing list name merges into that list. Imported words are plain
+vocabulary and work with both word and sentence dictation immediately.
+
+### Word dictation
+
+- Pick **A spelling pattern** or **All words**, then how many words to practise.
+  Ask for more than exist and the exercise uses everything available.
+- Each word appears at most once per exercise and the order is randomised. In
+  **All words**, a spelling that exists in two patterns is practised once.
+- The word starts hidden because the learner can see the screen. Tap **Reveal
+  word**, read it aloud, then **Hide word** while they write.
+- **Previous** and **Next** move without revealing the word again. **Restart
+  exercise** starts the same set from the beginning. **Hold to finish** shows a
+  summary.
+- **Hold to finish** and **Hold to end** only act after the button is held for
+  about a second. A quick tap does nothing, which protects against accidental
+  taps. Touch, mouse and holding Space/Enter all work; releasing early cancels.
+- On a keyboard: ← and → move, Space reveals or hides.
+- The summary offers **Practise again** with the same settings, or **Change
+  settings** to go back to setup.
+
+### Sentence dictation
+
+- Sentences are built from the words in the active dictionary using 17
+  grammatical templates. It is not free-form AI: a sentence is produced only
+  when the required words and compatible word types are present.
+- The engine uses the whole word bag — patterns, Names and Other words — so
+  `Come here and play` or `The cat can run` becomes possible as soon as those
+  words are in the dictionary.
+- **No tagging is needed.** WordSteps recognises roughly 12,300 headwords across
+  everyday categories — animals, food, drinks, people, places, objects, actions
+  and describing words — including simple plurals (`grapes`) and common verb
+  forms (`ran`, `saw`, `playing`). Unknown or ambiguous spellings stay available
+  for word dictation but are left out of sentences rather than forced into a
+  nonsense one. Manual tags from older versions still work as overrides.
+- Common function words are used literally when present (`come`, `here`, `and`).
+  Small grammar glue such as articles may be added by the template.
+- Choose how many sentences. Ask for more than can be safely formed and the
+  exercise uses what is available; sentences within one exercise are distinct.
+- The sentence starts hidden. Tap **Reveal sentence**, read it aloud, then
+  **Hide sentence**. **Another sentence** swaps in a different safe sentence.
+- **Previous**, **Next**, **Restart**, **Hold to finish** and **Hold to end**
+  work as in word dictation, including the keyboard shortcuts.
+
+## Your data
+
+### Where it is stored
+
+Everything lives in IndexedDB in this browser, on this device. Nothing is sent
+anywhere. Clearing site data (or using a private window) can therefore remove
+your words — export a backup regularly, especially before changing phones or
+reinstalling the browser.
+
+The saved document holds every profile plus which one is active:
 
 ```js
 {
@@ -206,31 +224,42 @@ holds every child, plus which child is currently active:
 }
 ```
 
-Each child owns a dictionary with exactly the same shape as the old
+Each profile owns a dictionary with the same shape as the old
 single-dictionary document. The rest of the app only ever sees the active
-child's dictionary, which keeps word and sentence practice child-scoped. On the
-first launch after upgrading from v1.x, the existing dictionary becomes the
-first child automatically.
+profile's dictionary, which keeps practice properly separated.
 
-- `patternId: null` means the word is not in a spelling pattern (it may be a Name or another generic word).
-- A word appears at most once per list, compared case-insensitively. The same spelling can exist in different children or different lists.
-- `role` is one of `noun`, `verb`, `adjective`, `name`, `pronoun`, or `null` (no manual override; inferred automatically).
-  `nounType` is a subtype/kind such as `thing`, `animal`, `person`, `place`, `food`, `drink`, `object`, `subject`, or `null`.
+- `patternId: null` means the word is not in a spelling pattern (a Name or
+  another generic word).
+- A spelling appears at most once per list, compared case-insensitively. The
+  same spelling can exist in different lists or profiles.
+- `role` is `noun`, `verb`, `adjective`, `name`, `pronoun`, or `null` (inferred
+  automatically). `nounType` refines nouns and pronouns: `thing`, `animal`,
+  `person`, `place`, `food`, `drink`, `object`, `subject` or `null`.
 
-### How automatic word typing works
+On the first launch after upgrading from v1.x, the existing dictionary becomes
+the first profile automatically.
 
-Sentence generation must never produce "The mom is on the school." Templates have
-slots with a grammatical role, and a word only fills a slot when its inferred
-(or manually overridden) type matches. Types come from a compact lexicon
-generated from WordNet 3.1 plus curated early-learner words; function words and
-common names are handled by rules. Unknown or ambiguous words still work for
-word dictation, but the sentence screen leaves them out and explains what kinds
-of words are missing. Parents never have to tag words.
+### Backup and restore
 
-## Backup format
+- **Export** downloads `wordsteps-backup.json`: a plain JSON file you can keep on
+  a USB drive, in a cloud folder, or send to another device. Every profile is
+  included, and each profile's last backup date is recorded.
+- **Restore / merge** checks the file first. Broken JSON, a different app, or a
+  newer schema version is rejected with a readable message. Nothing is written
+  until you confirm the dry-run report.
+- Profiles are matched by `id` first, then by normalised name, so the same
+  profile restored on another device merges rather than duplicating.
+- Merge never overwrites. Existing entries win, and duplicate words in the same
+  list (ignoring case and whitespace) are skipped.
+- **Older single-dictionary backups still import.** Choose which profile to
+  merge them into, or let WordSteps create a **“Restored child”** when the
+  device has no profiles yet.
+- The final report lists what was added, merged and skipped. Nothing is deleted
+  silently.
 
-`wordsteps-backup.json` is a plain, stable JSON document, independent of the
-storage implementation. New backups contain every child:
+### Backup file format
+
+`wordsteps-backup.json` is a stable, storage-independent document:
 
 ```json
 {
@@ -276,48 +305,68 @@ Older backups keep the original single-dictionary shape and remain importable:
 }
 ```
 
-**Import rules**
+## How automatic word typing works
 
-- Files are validated first: wrong app/format, newer `schemaVersion`, broken JSON
-  and dangling `patternId` references are rejected with a readable message.
-- Merge never overwrites. Existing entries win.
-- Children are matched by `id` first, then by normalised name. A pattern is
-  matched by `id`, then by normalised name.
-- Duplicate words (same text in the same list, ignoring case) are skipped.
-- A legacy dictionary backup is merged into a child you choose, or into a new
-  “Restored child” if the device has no children yet.
-- Everything skipped is counted and shown to the parent — no silent data loss.
+Sentence generation must never produce something like “The mom is on the
+school.” Templates have slots with a grammatical role, and a word only fills a
+slot when its inferred (or manually overridden) type matches.
 
-## Project layout
+Types come from a compact lexicon generated from WordNet 3.1 plus curated
+early-learner words; closed-class words and common first names are handled by
+rules. The lexicon is regenerated with `scripts/build-lexicon.py`; corrections
+go in that script's overrides rather than being hand-edited.
+
+If the vocabulary is too thin for a template, the sentence screen explains what
+kinds of words are missing instead of showing a broken exercise. Unknown words
+still work perfectly for word dictation.
+
+## Development
+
+### Tests
+
+```bash
+npm test
+```
+
+71 unit tests cover the pure logic in `js/core/` — dictionary rules, profiles
+and migration, dictation, sentence generation, word typing, and backup
+validation/merge. There is no DOM or IndexedDB in those suites.
+
+### Project layout
 
 ```
 index.html            app shell
 manifest.webmanifest  PWA manifest
 sw.js                 service worker (precache + offline fallback)
 css/styles.css        all styling, light and dark
+scripts/
+  build-lexicon.py    regenerates the sentence lexicon from WordNet
 js/
   app.js              boot
   core/               pure logic, no DOM and no storage
     schema.js         document shape, validation, migrations
-    profiles.js       children, active child, per-child dictionary operations
-    dictionary.js     pattern and word rules, plain-text import
-    dictation.js      which words are available, random selection
+    profiles.js       profiles, active profile, per-profile dictionary operations
+    dictionary.js     pattern and word rules, sorting, plain-text import
+    dictation.js      available words, random selection
     sentences.js      grammatical templates and sentence generation
+    word-types.js     roles, function words, name rules
+    lexicon.js        generated word knowledge for sentence typing
     backup.js         export, validate, merge
     util.js           ids, text normalisation
-    config.js         version
+    config.js         app version
   storage/
     db.js             IndexedDB access (the only file that knows about it)
     store.js          load / transact / subscribe
   ui/
     router.js         hash routes, including dictionary sub-routes
-    dashboard.js      active child's home screen
-    kids.js           child picker: open, add, rename, delete
-    header.js         current-child chip and switch link
+    dashboard.js      active profile's home screen
+    kids.js           profile picker: open, add, rename, delete
+    header.js         active-profile chip and switch link
     dictionary.js     patterns overview (create, rename, delete, import text)
-    word-list.js      words inside a pattern, Names, or Other words
+    word-list.js      words in a pattern, Names, or Other words; ordering
     dictate-words.js  word dictation setup, exercise and summary
     dictate-sentences.js  sentence dictation setup, exercise and summary
+    hold-button.js    press-and-hold confirmation button
     backup.js         export, dry-run merge, restore report
     dialogs.js        native <dialog> forms and confirmations
     dom.js            tiny element helper
@@ -325,19 +374,48 @@ tests/                node:test suites for core logic
 ```
 
 Rules of thumb: UI code calls `store.transact()` with a pure function from
-`js/core/`; it never touches IndexedDB. New features belong in `js/core/` if they
-can be tested without a browser.
+`js/core/` and never touches IndexedDB. A feature belongs in `js/core/` if it
+can be tested without a browser. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Troubleshooting
+
+**My words disappeared.** Site data or browser storage was cleared, or you are
+in a different browser or browser profile. Restore `wordsteps-backup.json` on
+the Backup / Restore screen.
+
+**An update is not showing.** The service worker serves a cached copy first.
+Reload once or twice; the app refreshes assets in the background. A new release
+also changes the cache name, so the old cache is discarded on activation.
+
+**Sentences are limited or unavailable.** Sentence vocabulary is stricter than
+word vocabulary. Add more everyday nouns, verbs and describing words — most
+common ones are recognised automatically.
+
+**Finish does nothing.** That is intentional: press and hold the button for
+about a second. A quick tap is ignored to protect the exercise.
+
+**Sorting does not change dictation.** Correct. A–Z is a display preference
+only; the stored order and the random word selection are unchanged.
 
 ## Roadmap
 
-1. **Foundation** — shell, storage, schema, backup logic, tests. *(done)*
-2. **Dictionary** — patterns and special words: create, edit, delete, bulk add. *(done)*
-3. **Dictate words** — pattern and random modes, no repeats within an exercise. *(done)*
-4. **Dictate sentences** — constrained templates, "need more words" states. *(done)*
-5. **Backup/restore UI**, accessibility and offline polish, v1.0.0. *(done)*
-6. **Multiple children** — separate dictionaries with one backup, v2.0.0. *(done)*
+All planned phases are complete: shell and storage, dictionary, word dictation,
+sentence dictation, backup/restore, text import, automatic word typing,
+multiple profiles, list ordering and hold-to-confirm exits.
 
-Deliberately out of scope for now: sync, audio/TTS, statistics, games.
+Deliberately out of scope for now: cloud sync, audio/text-to-speech, score
+tracking and games.
+
+Ideas under consideration (not built): classroom-friendly labels as an
+alternative to “child”, and a printable word list for handing out a written
+test.
+
+## Credits
+
+Sentence typing uses a lexicon derived from
+[WordNet 3.1](https://wordnet.princeton.edu/) (Princeton University), plus
+curated early-learner words. WordNet is distributed under the
+[WordNet license](https://wordnet.princeton.edu/license).
 
 ## License
 
