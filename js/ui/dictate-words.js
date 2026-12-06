@@ -13,6 +13,7 @@ import {
 } from '../core/dictation.js';
 import { getState } from '../storage/store.js';
 import { el } from './dom.js';
+import { holdButton } from './hold-button.js';
 
 let viewEl = null;
 let session = null;
@@ -308,11 +309,11 @@ function paintExercise(state) {
         'div',
         { class: 'page-head-row' },
         el('h1', { text: `Word ${session.index + 1} of ${total}` }),
-        el('button', {
-          class: 'button ghost small',
-          type: 'button',
-          text: 'End exercise',
-          onclick: endExercise,
+        holdButton({
+          label: 'Hold to end',
+          className: 'button ghost small',
+          title: 'Press and hold for one second to leave this exercise',
+          onConfirm: endExercise,
         }),
       ),
       el('p', {
@@ -374,7 +375,11 @@ function paintExercise(state) {
         text: 'Restart exercise',
         onclick: restart,
       }),
-      el('button', { class: 'button', type: 'button', text: 'Finish', onclick: finish }),
+      holdButton({
+        label: 'Hold to finish',
+        title: 'Press and hold for one second to finish the exercise',
+        onConfirm: finish,
+      }),
     ),
 
     el('p', {

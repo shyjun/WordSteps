@@ -14,7 +14,7 @@ and storing everything locally. No accounts, no server, no cloud.
 
 ## Status
 
-**v2.1.0** — the app supports multiple children, each with their own separate
+**v2.2.0** — the app supports multiple children, each with their own separate
 dictionary, spelling patterns and practice. Everything still runs fully offline
 and stores data locally in the browser. Backups contain every child in one
 plain JSON file, and older single-dictionary backups still import. Sentence
@@ -30,6 +30,7 @@ recognises everyday words automatically, so a plain word list is enough.
 - [x] Phase 7 — v1.3.0: automatic word typing for sentence dictation
 - [x] Phase 8 — v2.0.0: multiple children, each with a separate dictionary
 - [x] Phase 9 — v2.1.0: alphabetical or added-order word lists
+- [x] Phase 10 — v2.2.0: hold-to-confirm exercise exit buttons
 
 ## Features
 
@@ -94,8 +95,11 @@ recognises everyday words automatically, so a plain word list is enough.
 - The word starts hidden because the child can see the screen. Tap **Reveal
   word**, read it aloud, then **Hide word** while your child writes.
 - **Previous** and **Next** move without revealing the word again; **Restart**
-  starts the same set from the beginning; **Finish** shows a summary. On a
-  keyboard, ← and → move and Space reveals.
+  starts the same set from the beginning; **Hold to finish** shows a summary.
+  On a keyboard, ← and → move and Space reveals.
+- **Finish** and **End exercise** require a short press-and-hold, so a quick
+  accidental tap does not end the exercise. Touch, mouse, and holding
+  Space/Enter all work.
 
 ## Using backup / restore
 
@@ -139,7 +143,8 @@ recognises everyday words automatically, so a plain word list is enough.
   **Hide sentence** while your child writes. **Another sentence** swaps the
   current one for a different safe sentence.
 - **Previous**, **Next**, **Restart** and **Finish** work as in word dictation,
-  including the ← / → / Space shortcuts.
+  including the ← / → / Space shortcuts. **Hold to finish** and **Hold to end**
+  protect the session from accidental taps.
 
 ## Technology
 

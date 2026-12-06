@@ -479,6 +479,37 @@ a {
   cursor: progress;
 }
 
+/* A button that only confirms after a deliberate press-and-hold. */
+.hold-button {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hold-button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(var(--hold-progress, 0) * 100%);
+  height: 3px;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.hold-button.is-holding::after,
+.hold-button.is-complete::after {
+  opacity: 0.85;
+}
+
+.hold-button.is-holding {
+  cursor: progress;
+}
+
 /* --------------------------------------------------------------- page heads */
 
 .page-head {
