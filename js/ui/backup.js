@@ -71,9 +71,9 @@ function paint() {
       }),
     ),
 
-    status
-      ? el('p', { class: `status ${status.tone}`, role: 'status', text: status.text })
-      : null,
+    ...(status
+      ? [el('p', { class: `status ${status.tone}`, role: 'status', text: status.text })]
+      : []),
 
     el(
       'section',
@@ -128,7 +128,7 @@ function paint() {
       }),
     ),
 
-    report ? renderReport(report) : null,
+    ...(report ? [renderReport(report)] : []),
 
     el(
       'section',
