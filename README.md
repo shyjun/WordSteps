@@ -14,7 +14,7 @@ and storing everything locally. No accounts, no server, no cloud.
 
 ## Status
 
-**v2.0.0** — the app supports multiple children, each with their own separate
+**v2.1.0** — the app supports multiple children, each with their own separate
 dictionary, spelling patterns and practice. Everything still runs fully offline
 and stores data locally in the browser. Backups contain every child in one
 plain JSON file, and older single-dictionary backups still import. Sentence
@@ -29,6 +29,7 @@ recognises everyday words automatically, so a plain word list is enough.
 - [x] Phase 6 — v1.2.0: text-file import
 - [x] Phase 7 — v1.3.0: automatic word typing for sentence dictation
 - [x] Phase 8 — v2.0.0: multiple children, each with a separate dictionary
+- [x] Phase 9 — v2.1.0: alphabetical or added-order word lists
 
 ## Features
 
@@ -62,6 +63,10 @@ recognises everyday words automatically, so a plain word list is enough.
 - **Two word types**: add a **Generic word** or a **Name**. Names (Nancy, George)
   are kept in the Names list. Generic words can be assigned to a spelling pattern
   (`ck`, `th`, etc.) or left as “Other words”.
+- **Find words quickly**: switch the word list between **Added order** (the order
+  you added them, also the teaching order) and **A–Z**. Sorting only changes the
+  screen; the saved dictionary order and dictation are unchanged. The choice is
+  remembered on this device.
 - Words inside a pattern are kept **in the order you add them**, so the list can
   follow the order they are taught at school. Patterns themselves are sorted A–Z.
 - Add words one at a time — pressing Enter submits and leaves the cursor in the

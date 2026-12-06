@@ -7,6 +7,7 @@ import {
   addWord,
   addWords,
   deleteWord,
+  sortWords,
   updateWord,
   wordsIn,
   splitWordList,
@@ -15,11 +16,32 @@ import { getState, transact } from '../storage/store.js';
 import { el } from './dom.js';
 import { confirmDialog, formDialog } from './dialogs.js';
 
+const WORD_ORDER_KEY = 'wordsteps:word-order';
+const WORD_ORDERS = new Set(['added', 'alphabetical']);
+
 let viewEl = null;
 let patternId = null;
 let bucket = 'pattern'; // 'pattern' | 'names' | 'other'
 let status = null;
 let draft = { text: '' };
+let wordOrder = readWordOrder();
+
+function readWordOrder() {
+  try {
+    const saved = window.localStorage.getItem(WORD_ORDER_KEY);
+    return WORD_ORDERS.has(saved) ? saved : 'added';
+  } catch {
+    return 'added';
+  }
+}
+
+function saveWordOrder(order) {
+  try {
+    window.localStorage.setItem(WORD_ORDER_KEY, order);
+  } catch {
+    // A private window can reject localStorage. The screen still works.
+  }
+}
 
 export function renderWordList(view, { state, params }) {
   viewEl = view;
@@ -42,7 +64,7 @@ function paint(state) {
   }
 
   const pattern = bucket === 'pattern' ? state.patterns.find((entry) => entry.id === patternId) : null;
-  const list = visibleWords(state);
+  const list = sortWords(visibleWords(state), wordOrder);
   const title = pattern ? pattern.name : bucket === 'names' ? 'Names' : 'Other words';
 
   viewEl.replaceChildren(
@@ -77,7 +99,12 @@ function paint(state) {
     el(
       'section',
       { class: 'section' },
-      el('h2', { class: 'section-title', text: `${bucket === 'names' ? 'Names' : 'Words'} (${list.length})` }),
+      el(
+        'div',
+        { class: 'section-head' },
+        el('h2', { class: 'section-title', text: `${bucket === 'names' ? 'Names' : 'Words'} (${list.length})` }),
+        sortControls(),
+      ),
       list.length > 0
         ? el('ul', { class: 'word-list' }, ...list.map(wordRow))
         : el('div', { class: 'empty' }, el('p', { text: emptyText() })),
@@ -94,9 +121,43 @@ function visibleWords(state) {
 }
 
 function leadText(pattern) {
-  if (pattern) return 'Words in this pattern, in the order you added them. Sentence dictation recognises common words automatically.';
+  if (pattern) {
+    return wordOrder === 'alphabetical'
+      ? 'Words in this pattern, sorted A–Z. Sorting only changes this screen; sentence dictation recognises common words automatically.'
+      : 'Words in this pattern, in the order you added them. Sentence dictation recognises common words automatically.';
+  }
   if (bucket === 'names') return 'Names your child knows, like George or Nancy. Names can be used in sentence dictation.';
   return 'Generic words that are not in a spelling pattern yet. You can assign them to a pattern later by editing them.';
+}
+
+function sortControls() {
+  return el(
+    'div',
+    { class: 'sort-toggle', role: 'group', 'aria-label': 'Word order' },
+    sortButton('added', 'Added order', 'Sort by the order words were added'),
+    sortButton('alphabetical', 'A–Z', 'Sort alphabetically'),
+  );
+}
+
+function sortButton(order, label, ariaLabel) {
+  const active = wordOrder === order;
+  return el('button', {
+    class: `button small${active ? '' : ' ghost'}`,
+    type: 'button',
+    text: active ? `✓ ${label}` : label,
+    'aria-label': ariaLabel,
+    'aria-pressed': active ? 'true' : 'false',
+    'data-word-order': order,
+    onclick: () => setWordOrder(order),
+  });
+}
+
+function setWordOrder(order) {
+  if (wordOrder === order) return;
+  wordOrder = order;
+  saveWordOrder(order);
+  paint(getState());
+  viewEl.querySelector(`[data-word-order="${order}"]`)?.focus();
 }
 
 function hintText() {

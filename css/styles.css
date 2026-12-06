@@ -530,6 +530,13 @@ a {
   margin-bottom: 0;
 }
 
+.sort-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 /* --------------------------------------------------------------- list rows */
 
 .list {

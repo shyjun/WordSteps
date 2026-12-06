@@ -312,6 +312,18 @@ export function wordsIn(state, patternId) {
   return wordsInPattern(state, patternId);
 }
 
+const WORD_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+/**
+ * Display order for a word list. `added` keeps the teaching order; the
+ * alphabetical option returns a sorted copy and never mutates the input or the
+ * stored dictionary order.
+ */
+export function sortWords(words, order = 'added') {
+  if (order !== 'alphabetical') return words;
+  return [...words].sort((a, b) => WORD_COLLATOR.compare(a.text, b.text));
+}
+
 export function findWordById(state, wordId) {
   return state.words.find((word) => word.id === wordId) ?? null;
 }

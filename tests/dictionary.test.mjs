@@ -13,6 +13,7 @@ import {
   parseWordList,
   patternSummary,
   renamePattern,
+  sortWords,
   taggedCounts,
   updateWord,
   wordsIn,
@@ -209,4 +210,26 @@ test('importWords rejects a file with no words', () => {
     () => importWords(createEmptyState(), { texts: '\n  \n' }),
     (error) => error.code === 'no-words',
   );
+});
+
+test('sortWords keeps added order and can sort alphabetically without mutation', () => {
+  const words = [
+    { text: 'zebra' },
+    { text: 'Apple' },
+    { text: 'ball' },
+    { text: 'Cat' },
+    { text: 'word 10' },
+    { text: 'word 2' },
+  ];
+
+  assert.deepEqual(
+    sortWords(words, 'added').map((word) => word.text),
+    ['zebra', 'Apple', 'ball', 'Cat', 'word 10', 'word 2'],
+  );
+  assert.deepEqual(
+    sortWords(words, 'alphabetical').map((word) => word.text),
+    ['Apple', 'ball', 'Cat', 'word 2', 'word 10', 'zebra'],
+  );
+  assert.equal(words[0].text, 'zebra', 'the stored order is not changed');
+  assert.deepEqual(sortWords(words).map((word) => word.text), words.map((word) => word.text));
 });
