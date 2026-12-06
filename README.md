@@ -2,6 +2,8 @@
 
 **Every word is a step forward.**
 
+**Try it live:** <https://shyjun.github.io/WordSteps/>
+
 WordSteps is a parent-assisted English learning app for young children. A parent
 keeps a list of the words each child has learned, then uses the app to run word
 and sentence dictation exercises using only that child's vocabulary. Several
