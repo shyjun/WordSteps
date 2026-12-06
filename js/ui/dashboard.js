@@ -1,5 +1,7 @@
-import { counts, taggedCounts } from '../core/dictionary.js';
+import { counts } from '../core/dictionary.js';
+import { effectiveTags } from '../core/word-types.js';
 import { APP_VERSION } from '../core/config.js';
+import { getActiveChild } from '../storage/store.js';
 import { el, formatDate } from './dom.js';
 
 const SECTIONS = [
@@ -24,7 +26,7 @@ const SECTIONS = [
   {
     href: '#/backup',
     title: 'Backup / Restore',
-    text: 'Export your dictionary to a file, or merge one in from another device.',
+    text: 'Export every child to one file, or merge a backup in from another device.',
     action: 'Manage backup',
   },
 ];
@@ -40,8 +42,9 @@ function stat(value, label) {
 
 export function renderDashboard(view, { state }) {
   const totals = counts(state);
-  const tagged = taggedCounts(state);
-  const sentenceReady = tagged.noun + tagged.verb + tagged.adjective + tagged.pronoun + tagged.name;
+  const sentenceWords = state.words.filter((word) => effectiveTags(word).role).length;
+  const child = getActiveChild();
+  const childName = child?.name ?? 'your child';
   const neverBackedUp = !state.settings?.lastBackupAt;
 
   view.replaceChildren(
@@ -51,7 +54,7 @@ export function renderDashboard(view, { state }) {
       el('h1', { text: 'Home' }),
       el('p', {
         class: 'lead',
-        text: 'Keep the words your child has learned, then practise them together.',
+        text: `Keep the words ${childName} has learned, then practise them together.`,
       }),
     ),
 
@@ -66,7 +69,7 @@ export function renderDashboard(view, { state }) {
         stat(totals.words, 'Pattern words'),
         stat(totals.names, 'Names'),
         stat(totals.otherWords, 'Other words'),
-        stat(sentenceReady, 'Tagged for sentences'),
+        stat(sentenceWords, 'Sentence words'),
       ),
       totals.patterns === 0 && totals.names === 0 && totals.otherWords === 0
         ? el('p', {
@@ -105,7 +108,7 @@ export function renderDashboard(view, { state }) {
         el('p', {
           class: 'notice-text',
           text: neverBackedUp
-            ? 'Words live only in this browser. Export a copy so a cleared cache cannot lose them.'
+            ? 'Every child\'s words live only in this browser. Export a copy so a cleared cache cannot lose them.'
             : `${formatDate(state.settings.lastBackupAt)} · stored on this device only.`,
         }),
       ),

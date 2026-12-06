@@ -1,9 +1,10 @@
 /**
- * Hash-based router. Five destinations plus dictionary sub-routes, no framework.
+ * Hash-based router. Six destinations plus dictionary sub-routes, no framework.
  */
 
-import { getState, subscribe } from '../storage/store.js';
+import { getActiveChild, getState, subscribe } from '../storage/store.js';
 import { renderDashboard } from './dashboard.js';
+import { renderKids } from './kids.js';
 import { renderDictionary } from './dictionary.js';
 import { renderWordList } from './word-list.js';
 import { renderWords } from './dictate-words.js';
@@ -11,6 +12,7 @@ import { renderSentences } from './dictate-sentences.js';
 import { renderBackup } from './backup.js';
 
 const STATIC_ROUTES = {
+  '/kids': { render: renderKids, title: 'Children' },
   '/dashboard': { render: renderDashboard, title: 'Home' },
   '/dictionary': { render: renderDictionary, title: 'Dictionary' },
   '/words': { render: renderWords, title: 'Dictate Words' },
@@ -18,7 +20,7 @@ const STATIC_ROUTES = {
   '/backup': { render: renderBackup, title: 'Backup / Restore' },
 };
 
-export const DEFAULT_ROUTE = '/dashboard';
+export const DEFAULT_ROUTE = '/kids';
 
 function currentPath() {
   const hash = window.location.hash.replace(/^#/, '');
@@ -73,6 +75,14 @@ export function startRouter(view) {
   const render = () => {
     let path = currentPath();
     let route = resolve(path);
+
+    // Practice and dictionary screens only make sense with an active child.
+    // Backup stays reachable without one so a backup can be restored on a
+    // fresh device. If the last child was deleted, return to the picker.
+    if (!getActiveChild() && path !== '/kids' && path !== '/backup') {
+      path = '/kids';
+      route = STATIC_ROUTES[path];
+    }
 
     if (!route) {
       path = DEFAULT_ROUTE;

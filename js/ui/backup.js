@@ -1,47 +1,64 @@
 /**
  * Backup / Restore screen.
  *
- * Export writes a plain JSON file the parent can keep elsewhere. Import
- * validates first, shows a dry-run merge report, and only writes on explicit
- * confirmation. Merge never overwrites existing data.
+ * Export writes one plain JSON file containing every child and their
+ * dictionary. Import still accepts older single-dictionary backups, which are
+ * merged into a chosen child. Restore is a dry run until the parent confirms.
+ * Merge never overwrites existing data.
  */
 
 import {
   BACKUP_FILENAME,
   mergeBackup,
-  parseBackup,
-  serializeBackup,
+  mergeProfilesBackup,
+  parseBackupFile,
+  serializeProfilesBackup,
 } from '../core/backup.js';
-import { getState, transact } from '../storage/store.js';
+import {
+  createChild,
+  getActiveChild,
+  getChildren,
+  getProfiles,
+  markBackupCompleted,
+  replaceProfiles,
+  switchChild,
+  transact,
+} from '../storage/store.js';
 import { el, formatDate } from './dom.js';
 
 let viewEl = null;
 let status = null;
 let report = null;
 
-export function renderBackup(view, { state }) {
+export function renderBackup(view) {
   viewEl = view;
   status = null;
   report = null;
-  paint(state);
+  paint();
 }
 
 function setStatus(tone, text) {
   status = { tone, text };
-  paint(getState());
+  paint();
 }
 
 function setReport(next) {
   report = next;
-  paint(getState());
+  paint();
 }
 
-function paint(state) {
-  const totals = {
-    patterns: state.patterns.length,
-    words: state.words.length,
-  };
-  const lastBackup = state.settings?.lastBackupAt;
+function paint() {
+  const root = getProfiles();
+  const children = root.children;
+  const active = getActiveChild();
+  const totals = children.reduce(
+    (sum, child) => ({
+      patterns: sum.patterns + child.dictionary.patterns.length,
+      words: sum.words + child.dictionary.words.length,
+    }),
+    { patterns: 0, words: 0 },
+  );
+  const lastBackup = active?.dictionary.settings?.lastBackupAt;
 
   viewEl.replaceChildren(
     el(
@@ -50,7 +67,7 @@ function paint(state) {
       el('h1', { text: 'Backup / Restore' }),
       el('p', {
         class: 'lead',
-        text: 'Export your dictionary to a plain JSON file, or merge a backup back in on this device.',
+        text: 'Export every child to one plain JSON file, or merge a backup back in on this device.',
       }),
     ),
 
@@ -63,18 +80,23 @@ function paint(state) {
       { class: 'panel' },
       el('h2', { class: 'section-title', text: 'Export' }),
       el('p', {
-        text: `Save a copy of ${totals.patterns} ${totals.patterns === 1 ? 'pattern' : 'patterns'} and ${totals.words} ${totals.words === 1 ? 'word' : 'words'} as ${BACKUP_FILENAME}.`,
+        text: `Save ${children.length} ${children.length === 1 ? 'child' : 'children'}, ${totals.patterns} ${totals.patterns === 1 ? 'pattern' : 'patterns'} and ${totals.words} ${totals.words === 1 ? 'word' : 'words'} as ${BACKUP_FILENAME}.`,
       }),
       el('p', {
         class: 'field-hint',
         text: lastBackup
-          ? `Last backup: ${formatDate(lastBackup)}.`
-          : 'No backup yet. Words live only in this browser until you export them.',
+          ? `Last backup for ${active?.name ?? 'this child'}: ${formatDate(lastBackup)}.`
+          : 'No backup yet. Everything lives only in this browser until you export it.',
+      }),
+      el('p', {
+        class: 'field-hint',
+        text: 'All children are included in the same file.',
       }),
       el('button', {
         class: 'button',
         type: 'button',
         text: 'Export backup',
+        disabled: children.length === 0,
         onclick: handleExport,
       }),
     ),
@@ -84,7 +106,7 @@ function paint(state) {
       { class: 'panel' },
       el('h2', { class: 'section-title', text: 'Restore / merge' }),
       el('p', {
-        text: 'Choose a WordSteps backup file. It will be checked first, then merged in. Existing words and patterns are never overwritten or duplicated.',
+        text: 'Choose a WordSteps backup file. It will be checked first, then merged. Existing words, patterns and children are never overwritten or duplicated.',
       }),
       el('input', {
         id: 'backup-file',
@@ -100,7 +122,9 @@ function paint(state) {
       ),
       el('p', {
         class: 'field-hint',
-        text: 'The file stays on your device. Nothing is uploaded.',
+        text: children.length === 0
+          ? 'An older single-dictionary backup will create a child called "Restored child". You can rename it afterwards.'
+          : 'Older single-dictionary backups can be merged into the child you choose.',
       }),
     ),
 
@@ -113,7 +137,8 @@ function paint(state) {
       el(
         'ul',
         { class: 'missing-list' },
-        el('li', { text: 'Existing data wins. A word or pattern already on this device is kept.' }),
+        el('li', { text: 'Existing data wins. A word, pattern or child already on this device is kept.' }),
+        el('li', { text: 'Children are matched by id first, then by name.' }),
         el('li', { text: 'Same word in the same list (ignoring case) is skipped as a duplicate.' }),
         el('li', { text: 'A pattern with the same name but a different id is merged into the existing pattern.' }),
         el('li', { text: 'Everything skipped is reported. Nothing is deleted silently.' }),
@@ -123,41 +148,108 @@ function paint(state) {
 }
 
 function renderReport(current) {
-  const { summary, payload, tone, title } = current;
+  const children = getChildren();
   const items = [];
 
-  if (payload) {
-    items.push(
-      el('p', {
-        class: 'field-hint',
-        text: `File contains ${payload.patterns.length} ${payload.patterns.length === 1 ? 'pattern' : 'patterns'} and ${payload.words.length} ${payload.words.length === 1 ? 'word' : 'words'}.`,
-      }),
-    );
+  if (current.payload) {
+    const message =
+      current.format === 'profiles'
+        ? `File contains ${current.payload.children.length} ${current.payload.children.length === 1 ? 'child' : 'children'} and ${current.payload.children.reduce((sum, child) => sum + child.words.length, 0)} words.`
+        : `File contains ${current.payload.patterns.length} ${current.payload.patterns.length === 1 ? 'pattern' : 'patterns'} and ${current.payload.words.length} ${current.payload.words.length === 1 ? 'word' : 'words'}.`;
+    items.push(el('p', { class: 'field-hint', text: message }));
   }
 
-  if (summary) {
-    items.push(
-      el(
-        'div',
-        { class: 'stat-grid stat-grid-compact' },
-        stat(summary.patternsAdded, 'Patterns added'),
-        stat(summary.patternsSkipped, 'Patterns skipped'),
-        stat(summary.wordsAdded, 'Words added'),
-        stat(summary.wordsSkipped, 'Words skipped'),
-      ),
-    );
+  if (current.summary) {
+    if (current.format === 'profiles') {
+      items.push(
+        el(
+          'div',
+          { class: 'stat-grid stat-grid-compact' },
+          stat(current.summary.childrenAdded, 'Children added'),
+          stat(current.summary.childrenMerged, 'Children merged'),
+          stat(current.summary.wordsAdded, 'Words added'),
+          stat(current.summary.wordsSkipped, 'Words skipped'),
+        ),
+      );
 
-    if (summary.skipped.length > 0) {
+      if (current.summary.children.length > 0) {
+        items.push(
+          el('h3', { class: 'section-title', text: 'Children' }),
+          el(
+            'ul',
+            { class: 'missing-list' },
+            ...current.summary.children.map((child) =>
+              el('li', {
+                text: `${child.name}: ${child.added} ${child.added === 1 ? 'word' : 'words'} added${child.skipped > 0 ? `, ${child.skipped} skipped` : ''}.`,
+              }),
+            ),
+          ),
+        );
+      }
+    } else {
+      items.push(
+        el(
+          'div',
+          { class: 'stat-grid stat-grid-compact' },
+          stat(current.summary.patternsAdded, 'Patterns added'),
+          stat(current.summary.patternsSkipped, 'Patterns skipped'),
+          stat(current.summary.wordsAdded, 'Words added'),
+          stat(current.summary.wordsSkipped, 'Words skipped'),
+        ),
+      );
+    }
+
+    if (current.summary.skipped.length > 0) {
       items.push(
         el('h3', { class: 'section-title', text: 'Skipped details' }),
         el(
           'ul',
           { class: 'missing-list' },
-          ...summary.skipped.map((entry) => el('li', { text: entry.message })),
+          ...current.summary.skipped.map((entry) => el('li', { text: entry.message })),
         ),
       );
     } else if (current.kind === 'done') {
       items.push(el('p', { class: 'field-hint', text: 'Nothing was skipped.' }));
+    }
+  }
+
+  if (current.kind === 'preview' && current.format === 'dictionary') {
+    if (children.length === 0) {
+      items.push(
+        el('p', {
+          class: 'field-hint',
+          text: 'A new child called "Restored child" will be created for this backup.',
+        }),
+      );
+    } else if (children.length > 1) {
+      const select = el(
+        'select',
+        {
+          id: 'backup-target',
+          class: 'input',
+          onchange: (event) => {
+            const next = buildDictionaryReport(current.payload, current.fileName, event.target.value);
+            setReport(next);
+          },
+        },
+        ...children.map((child) => el('option', { value: child.id, text: child.name })),
+      );
+      select.value = current.targetId ?? children[0].id;
+      items.push(
+        el(
+          'div',
+          { class: 'field' },
+          el('label', { for: 'backup-target', text: 'Merge into child' }),
+          select,
+        ),
+      );
+    } else {
+      items.push(
+        el('p', {
+          class: 'field-hint',
+          text: `Merging into ${children[0].name}.`,
+        }),
+      );
     }
   }
 
@@ -174,8 +266,8 @@ function renderReport(current) {
 
   return el(
     'section',
-    { class: `panel report ${tone}` },
-    el('h2', { class: 'section-title', text: title }),
+    { class: `panel report ${current.tone}` },
+    el('h2', { class: 'section-title', text: current.title }),
     ...items,
   );
 }
@@ -189,10 +281,69 @@ function stat(value, label) {
   );
 }
 
+function buildProfilesReport(payload, fileName) {
+  const dryRun = mergeProfilesBackup(getProfiles(), payload);
+  return {
+    kind: 'preview',
+    tone: 'notice',
+    title: `Ready to merge "${fileName}"`,
+    fileName,
+    format: 'profiles',
+    payload,
+    summary: dryRun.summary,
+  };
+}
+
+function buildDictionaryReport(payload, fileName, targetId) {
+  const children = getChildren();
+  const target =
+    children.find((child) => child.id === targetId) ??
+    getActiveChild() ??
+    children[0] ??
+    null;
+
+  if (!target) {
+    return {
+      kind: 'preview',
+      tone: 'notice',
+      title: `Ready to merge "${fileName}"`,
+      fileName,
+      format: 'dictionary',
+      payload,
+      targetId: null,
+      summary: {
+        patternsAdded: payload.patterns.length,
+        patternsSkipped: 0,
+        wordsAdded: payload.words.length,
+        wordsSkipped: 0,
+        skipped: [],
+      },
+    };
+  }
+
+  const dryRun = mergeBackup(target.dictionary, payload);
+  return {
+    kind: 'preview',
+    tone: 'notice',
+    title: `Ready to merge "${fileName}"`,
+    fileName,
+    format: 'dictionary',
+    payload,
+    targetId: target.id,
+    summary: dryRun.summary,
+  };
+}
+
 async function handleExport() {
   try {
     status = null;
-    const text = serializeBackup(getState());
+    const root = getProfiles();
+    if (root.children.length === 0) {
+      setStatus('warn', 'Add a child before creating a backup.');
+      return;
+    }
+
+    const text = serializeProfilesBackup(root);
     const blob = new Blob([text], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = el('a', { href: url, download: BACKUP_FILENAME });
@@ -201,16 +352,8 @@ async function handleExport() {
     anchor.remove();
     URL.revokeObjectURL(url);
 
-    await transact((state) => ({
-      ...state,
-      settings: {
-        ...state.settings,
-        lastBackupAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    }));
-
-    setStatus('ok', `Backup exported as ${BACKUP_FILENAME}.`);
+    await markBackupCompleted();
+    setStatus('ok', `Backup exported as ${BACKUP_FILENAME}. All children are included.`);
   } catch (error) {
     console.error(error);
     setStatus('error', 'Could not export the backup. Please try again.');
@@ -225,21 +368,16 @@ async function handleFilePicked(event) {
 
   status = null;
   report = null;
-  paint(getState());
+  paint();
 
   try {
     const text = await file.text();
-    const payload = parseBackup(text);
-    const dryRun = mergeBackup(getState(), payload);
-
-    setReport({
-      kind: 'preview',
-      tone: 'notice',
-      title: `Ready to merge "${file.name}"`,
-      payload,
-      summary: dryRun.summary,
-      apply: () => dryRun,
-    });
+    const parsed = parseBackupFile(text);
+    const next =
+      parsed.kind === 'profiles'
+        ? buildProfilesReport(parsed.payload, file.name)
+        : buildDictionaryReport(parsed.payload, file.name, getActiveChild()?.id ?? null);
+    setReport(next);
   } catch (error) {
     console.error(error);
     const message =
@@ -261,18 +399,42 @@ async function handleFilePicked(event) {
 
 async function applyMerge() {
   if (!report || report.kind !== 'preview') return;
+  const current = report;
 
   try {
-    const payload = report.payload;
-    const result = await transact((state) => mergeBackup(state, payload));
+    if (current.format === 'profiles') {
+      const result = mergeProfilesBackup(getProfiles(), current.payload);
+      await replaceProfiles(result.state);
+      setReport({
+        ...current,
+        kind: 'done',
+        tone: 'ok',
+        title: 'Merge complete',
+        summary: result.summary,
+      });
+      setStatus('ok', mergeStatus(result.summary, 'profiles'));
+      return;
+    }
+
+    let target = current.targetId
+      ? getChildren().find((child) => child.id === current.targetId) ?? null
+      : null;
+
+    if (!target) {
+      target = await createChild({ name: 'Restored child' });
+    } else if (getActiveChild()?.id !== target.id) {
+      await switchChild(target.id);
+    }
+
+    const result = await transact((state) => mergeBackup(state, current.payload));
     setReport({
+      ...current,
       kind: 'done',
       tone: 'ok',
       title: 'Merge complete',
-      payload,
       summary: result.summary,
     });
-    setStatus('ok', mergeStatus(result.summary));
+    setStatus('ok', mergeStatus(result.summary, 'dictionary'));
   } catch (error) {
     console.error(error);
     setStatus('error', 'The merge could not be saved. Your existing data was not changed.');
@@ -282,10 +444,23 @@ async function applyMerge() {
 function clearReport() {
   report = null;
   status = null;
-  paint(getState());
+  paint();
 }
 
-function mergeStatus(summary) {
+function mergeStatus(summary, format) {
+  if (format === 'profiles') {
+    const added = summary.wordsAdded;
+    const skipped = summary.wordsSkipped;
+    if (summary.childrenAdded === 0 && summary.childrenMerged === 0) {
+      return 'The backup contained no children.';
+    }
+    const childPart = `${summary.childrenAdded} ${summary.childrenAdded === 1 ? 'child' : 'children'} added, ${summary.childrenMerged} merged`;
+    if (added === 0 && skipped === 0) return `${childPart}. Nothing new to add.`;
+    if (added === 0) return `${childPart} · nothing new was added, ${skipped} ${skipped === 1 ? 'item was' : 'items were'} skipped.`;
+    if (skipped === 0) return `${childPart} · ${added} ${added === 1 ? 'word' : 'words'} added.`;
+    return `${childPart} · ${added} ${added === 1 ? 'word' : 'words'} added, ${skipped} skipped.`;
+  }
+
   const added = summary.patternsAdded + summary.wordsAdded;
   const skipped = summary.patternsSkipped + summary.wordsSkipped;
   if (added === 0 && skipped === 0) return 'The backup was merged. Nothing new to add.';

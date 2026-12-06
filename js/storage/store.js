@@ -1,15 +1,30 @@
 /**
- * The single write path for dictionary data.
+ * The single write path for app data.
  *
- * UI code never touches IndexedDB. It calls `transact()` with a pure function
- * from js/core/, and this module persists the result before publishing it to
- * subscribers. If the write fails, in-memory state is left untouched, so the
- * screen can report an error instead of pretending the change was saved.
+ * The saved document now holds several child profiles. UI code still sees the
+ * active child's dictionary through `getState()`, so dictionary, dictation and
+ * sentence modules do not need to know which child is selected.
+ *
+ * If the write fails, in-memory state is left untouched, so a screen can report
+ * an error instead of pretending the change was saved.
  */
 
 import { readState, writeState } from './db.js';
-import { createEmptyState, migrate } from '../core/schema.js';
+import { createEmptyState } from '../core/schema.js';
+import {
+  activeChild,
+  addChild as addChildToProfiles,
+  createProfilesState,
+  deleteChild as deleteChildFromProfiles,
+  migrateProfiles,
+  selectChild,
+  setActiveDictionary,
+  updateChild as updateChildInProfiles,
+  validateProfiles,
+} from '../core/profiles.js';
+import { nowIso } from '../core/util.js';
 
+let root = null;
 let state = null;
 let pending = Promise.resolve();
 const listeners = new Set();
@@ -24,13 +39,39 @@ function emit() {
   }
 }
 
+function activeDictionary(rootState) {
+  return activeChild(rootState)?.dictionary ?? createEmptyState();
+}
+
+function enqueue(run) {
+  const result = pending.then(run);
+  pending = result.catch(() => {});
+  return result;
+}
+
+function publish(nextRoot) {
+  root = nextRoot;
+  state = activeDictionary(root);
+  return state;
+}
+
 export function getState() {
   if (!state) throw new Error('Storage is not ready yet.');
   return state;
 }
 
-export function isReady() {
-  return state !== null;
+/** The full profiles document: children plus the active child id. */
+export function getProfiles() {
+  if (!root) throw new Error('Storage is not ready yet.');
+  return root;
+}
+
+export function getChildren() {
+  return getProfiles().children;
+}
+
+export function getActiveChild() {
+  return activeChild(getProfiles());
 }
 
 export function subscribe(listener) {
@@ -38,30 +79,33 @@ export function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-/** Load the saved document, creating it on first run. */
+/** Load the saved document, migrating an old single dictionary if needed. */
 export async function init() {
   const saved = await readState();
   if (saved) {
-    state = migrate(saved);
+    root = migrateProfiles(saved);
+    // Persist the one-time upgrade so the generated child id is stable.
+    if (!Array.isArray(saved.children) || saved.schemaVersion !== root.schemaVersion) {
+      await writeState(root);
+    }
   } else {
-    state = createEmptyState();
-    await writeState(state);
+    root = createProfilesState();
+    await writeState(root);
   }
+
+  state = activeDictionary(root);
   emit();
   return state;
 }
 
 /**
- * Apply a mutation and persist it.
+ * Apply a dictionary mutation and persist it.
  *
- * The mutator receives the current state and returns either a new state or an
- * object containing `{ state, ... }` (as the core functions do). The mutator's
- * return value is passed back to the caller.
- *
- * Mutations are queued so two fast clicks cannot interleave read/write pairs.
+ * The mutator receives the active child's dictionary and returns either a new
+ * dictionary or an object containing `{ state, ... }` (as core functions do).
  */
 export function transact(mutator) {
-  const run = pending.then(async () => {
+  return enqueue(async () => {
     const outcome = mutator(getState());
     const nextState = outcome && typeof outcome === 'object' && 'state' in outcome
       ? outcome.state
@@ -71,17 +115,83 @@ export function transact(mutator) {
       throw new Error('A dictionary change must produce a new state.');
     }
 
-    await writeState(nextState);
-    state = nextState;
+    const nextRoot = setActiveDictionary(root, nextState);
+    await writeState(nextRoot);
+    publish(nextRoot);
     emit();
     return outcome;
   });
-
-  pending = run.catch(() => {});
-  return run;
 }
 
-/** Replace state wholesale (used by backup restore after merge). */
-export function replace(nextState) {
-  return transact(() => nextState);
+/** Switch to another child and make that dictionary active. */
+export function switchChild(childId) {
+  return enqueue(async () => {
+    const { state: nextRoot, child } = selectChild(root, childId);
+    await writeState(nextRoot);
+    publish(nextRoot);
+    emit();
+    return child;
+  });
+}
+
+/** Create a child with an empty dictionary and make it active. */
+export function createChild({ name, grade = null }) {
+  return enqueue(async () => {
+    const { state: nextRoot, child } = addChildToProfiles(root, { name, grade });
+    await writeState(nextRoot);
+    publish(nextRoot);
+    emit();
+    return child;
+  });
+}
+
+/** Rename a child or change their optional grade. */
+export function updateChild(childId, patch) {
+  return enqueue(async () => {
+    const { state: nextRoot, child } = updateChildInProfiles(root, childId, patch);
+    await writeState(nextRoot);
+    publish(nextRoot);
+    emit();
+    return child;
+  });
+}
+
+/** Delete a child and all of their words. */
+export function removeChild(childId) {
+  return enqueue(async () => {
+    const { state: nextRoot, deleted } = deleteChildFromProfiles(root, childId);
+    await writeState(nextRoot);
+    publish(nextRoot);
+    emit();
+    return deleted;
+  });
+}
+
+/** Replace the whole profiles document (used by all-child backup restore). */
+export function replaceProfiles(nextRoot) {
+  return enqueue(async () => {
+    const validated = validateProfiles(nextRoot);
+    await writeState(validated);
+    publish(validated);
+    emit();
+    return validated;
+  });
+}
+
+/** Record a successful all-child backup on every child's settings. */
+export function markBackupCompleted(timestamp = nowIso()) {
+  return enqueue(async () => {
+    const nextRoot = structuredClone(root);
+    for (const child of nextRoot.children) {
+      child.dictionary.settings = {
+        ...child.dictionary.settings,
+        lastBackupAt: timestamp,
+        updatedAt: timestamp,
+      };
+    }
+    await writeState(nextRoot);
+    publish(nextRoot);
+    emit();
+    return timestamp;
+  });
 }

@@ -1,7 +1,7 @@
 {
   "name": "WordSteps",
   "short_name": "WordSteps",
-  "description": "A parent-assisted, offline-first English vocabulary and dictation app.",
+  "description": "A parent-assisted, offline-first English vocabulary and dictation app for one or more children.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

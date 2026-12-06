@@ -102,12 +102,21 @@ a {
   padding: 1.25rem 1rem 0.75rem;
 }
 
-.brand {
+.app-header-inner {
   max-width: var(--max-width);
   margin: 0 auto;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
   gap: 0.75rem;
+  min-width: 0;
 }
 
 .brand img {
@@ -124,6 +133,72 @@ a {
 .brand-tagline {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+.header-child {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.child-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.7rem 0.35rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+
+.child-chip:hover {
+  border-color: var(--accent);
+}
+
+.child-avatar {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+}
+
+.child-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.child-name {
+  font-size: 0.9rem;
+  font-weight: 650;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.child-switch {
+  color: var(--muted);
+  font-size: 0.72rem;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.child-chip-empty .child-avatar {
+  background: var(--surface-soft);
+  color: var(--muted);
 }
 
 /* --------------------------------------------------------------------- nav */
@@ -615,6 +690,133 @@ textarea.input {
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.6rem;
   max-width: 32rem;
+}
+
+/* --------------------------------------------------------------- children */
+
+.kids-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.kid-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.kid-card.is-current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.kid-main {
+  flex: 1 1 16rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.2rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kid-main:hover .kid-name {
+  color: var(--accent);
+}
+
+.kid-avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.kid-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.kid-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.kid-name {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.kid-grade,
+.kid-meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.kid-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.08rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.danger-text {
+  color: #a33a2b;
+}
+
+@media (max-width: 560px) {
+  .kid-card {
+    flex-wrap: wrap;
+  }
+
+  .kid-main {
+    flex-basis: 100%;
+  }
+
+  .kid-actions {
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 3.25rem;
+  }
+
+  .header-child {
+    margin-left: 0;
+  }
 }
 
 /* ------------------------------------------------------------- word list */

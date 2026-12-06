@@ -3,19 +3,21 @@
 **Every word is a step forward.**
 
 WordSteps is a parent-assisted English learning app for young children. A parent
-keeps a list of the words their child has learned, then uses the app to run word
-and sentence dictation exercises using only that vocabulary.
+keeps a list of the words each child has learned, then uses the app to run word
+and sentence dictation exercises using only that child's vocabulary. Several
+children can use one device, each with their own separate dictionary.
 
 It is a Progressive Web App: installable, fully offline after the first load,
 and storing everything locally. No accounts, no server, no cloud.
 
 ## Status
 
-**v1.3.0** — the app runs fully offline, stores data locally in the browser,
-and can export/merge backups as plain JSON. Sentence dictation composes
-meaningful sentences from your child's word bag and recognises everyday words
-automatically, so a plain word list is enough. The Dictionary screen can import
-a plain `.txt` word file.
+**v2.0.0** — the app supports multiple children, each with their own separate
+dictionary, spelling patterns and practice. Everything still runs fully offline
+and stores data locally in the browser. Backups contain every child in one
+plain JSON file, and older single-dictionary backups still import. Sentence
+dictation composes meaningful sentences from the active child's word bag and
+recognises everyday words automatically, so a plain word list is enough.
 
 - [x] Phase 1 — project shell, storage layer, data model, backup logic, tests
 - [x] Phase 2 — dictionary screen (patterns, special words, automatic word typing)
@@ -24,17 +26,34 @@ a plain `.txt` word file.
 - [x] Phase 5 — backup / restore screen, polish, v1.0.0
 - [x] Phase 6 — v1.2.0: text-file import
 - [x] Phase 7 — v1.3.0: automatic word typing for sentence dictation
+- [x] Phase 8 — v2.0.0: multiple children, each with a separate dictionary
 
 ## Features
 
 | Area | What it does |
 | --- | --- |
+| Children | Pick whose dictionary to use, or add another child. Each child has a separate word list, spelling patterns and practice. |
 | Dictionary | Spelling-pattern groups (e.g. `ck`, `th`), Names, and other generic words. A generic word can optionally belong to a pattern. |
 | Import text | Load a plain `.txt` file of words into a named list or into Other words, skipping blanks and duplicates |
 | Dictate Words | Pick a pattern or the whole dictionary, choose how many words, then step through them with reveal / next / previous |
-| Dictate Sentences | Meaningful sentences composed from the child's known word bag using safe grammar/compatibility rules |
-| Backup / Restore | Export everything to `wordsteps-backup.json`; merge a file back in, reporting anything skipped |
+| Dictate Sentences | Meaningful sentences composed from the active child's known word bag using safe grammar/compatibility rules |
+| Backup / Restore | Export every child to `wordsteps-backup.json`; merge a file back in, reporting anything skipped |
 | Offline | Service worker precaches the app; IndexedDB holds the data |
+
+## Using children
+
+- The app opens on the **Children** screen. Choose a child to open their
+  dashboard, or choose **Add child** to create a new one.
+- Each child has their own dictionary. Words, patterns, names, word dictation
+  and sentence practice never mix between children.
+- **Add child** asks for a name and an optional grade or class. Creating a child
+  makes them current and starts with an empty dictionary.
+- The **current child** is shown in the header on every screen. Tap it to switch.
+- **Rename** changes a child's name or grade. **Delete** permanently removes that
+  child and their dictionary after typing the name to confirm.
+- If you have existing data from an older version, it is kept as a child called
+  **“My child”**. Rename it from the Children screen so it is easy to recognise.
+  Nothing is lost during the upgrade.
 
 ## Using the dictionary
 
@@ -74,16 +93,22 @@ a plain `.txt` word file.
 ## Using backup / restore
 
 - **Export** downloads `wordsteps-backup.json`, a plain JSON file you can keep on
-  a USB drive, cloud folder, or send to another device. Export also records the
-  last backup date on this device.
+  a USB drive, cloud folder, or send to another device. Every child is included
+  in the same file. Export also records the last backup date on this device.
 - **Restore / merge** validates the file first. If it is broken, not a WordSteps
   backup, or from a newer schema version, it is rejected with a readable message.
+- New backups contain all children. Children are matched by id first, then by
+  name, so the same child restored on another device merges instead of being
+  duplicated.
+- **Older single-dictionary backups still import.** Choose which child to merge
+  the words into, or let WordSteps create a “Restored child” when there is no
+  child yet.
 - Merge never overwrites existing data. Matching is by id, then by normalised
   pattern name; duplicate words in the same list (ignoring case/whitespace) are
   skipped.
-- Before anything is written, the app shows a dry-run report: how many patterns
-  and words will be added or skipped. You confirm to apply it, and the final
-  report lists anything skipped.
+- Before anything is written, the app shows a dry-run report: how many children,
+  patterns and words will be added or skipped. You confirm to apply it, and the
+  final report lists anything skipped.
 
 ## Using sentence dictation
 
@@ -138,27 +163,45 @@ npm test
 - **Android (Chrome):** open the site, then menu → *Add to Home screen* / *Install app*.
 - **Desktop (Chrome/Edge):** use the install icon in the address bar.
 - **Firefox desktop:** PWA installation is limited; the app still works in a tab.
-- **iOS/Safari:** not a target for v1.
+- **iOS/Safari:** not a primary target; the app still works in Safari.
 
 Installation and offline mode require HTTPS (or `localhost`). Any static host
 works — GitHub Pages, Netlify, Cloudflare Pages, or a folder on your own server.
 
 ## How data is stored
 
-All data lives in IndexedDB in this browser, on this device. The whole dictionary
-is a single versioned document:
+All data lives in IndexedDB in this browser, on this device. The saved document
+holds every child, plus which child is currently active:
 
 ```js
 {
-  schemaVersion: 1,
-  patterns: [{ id, name, createdAt, updatedAt }],
-  words: [{ id, patternId, text, role, nounType, createdAt, updatedAt }],
-  settings: { lastBackupAt, updatedAt }
+  schemaVersion: 2,
+  activeChildId: "uuid",
+  children: [
+    {
+      id: "uuid",
+      name: "Aarav",
+      grade: "4th standard",      // optional
+      createdAt, updatedAt,
+      dictionary: {
+        schemaVersion: 1,
+        patterns: [{ id, name, createdAt, updatedAt }],
+        words: [{ id, patternId, text, role, nounType, createdAt, updatedAt }],
+        settings: { lastBackupAt, updatedAt }
+      }
+    }
+  ]
 }
 ```
 
+Each child owns a dictionary with exactly the same shape as the old
+single-dictionary document. The rest of the app only ever sees the active
+child's dictionary, which keeps word and sentence practice child-scoped. On the
+first launch after upgrading from v1.x, the existing dictionary becomes the
+first child automatically.
+
 - `patternId: null` means the word is not in a spelling pattern (it may be a Name or another generic word).
-- A word appears at most once per list, compared case-insensitively.
+- A word appears at most once per list, compared case-insensitively. The same spelling can exist in different children or different lists.
 - `role` is one of `noun`, `verb`, `adjective`, `name`, `pronoun`, or `null` (no manual override; inferred automatically).
   `nounType` is a subtype/kind such as `thing`, `animal`, `person`, `place`, `food`, `drink`, `object`, `subject`, or `null`.
 
@@ -175,28 +218,49 @@ of words are missing. Parents never have to tag words.
 ## Backup format
 
 `wordsteps-backup.json` is a plain, stable JSON document, independent of the
-storage implementation:
+storage implementation. New backups contain every child:
+
+```json
+{
+  "app": "wordsteps",
+  "format": "profiles",
+  "schemaVersion": 2,
+  "exportedAt": "2026-12-02T10:00:00.000Z",
+  "children": [
+    {
+      "id": "uuid",
+      "name": "Aarav",
+      "grade": "4th standard",
+      "createdAt": "…",
+      "updatedAt": "…",
+      "patterns": [
+        { "id": "uuid", "name": "ck", "createdAt": "…", "updatedAt": "…" }
+      ],
+      "words": [
+        {
+          "id": "uuid",
+          "patternId": "uuid-or-null",
+          "text": "duck",
+          "role": "noun",
+          "nounType": "animal",
+          "createdAt": "…",
+          "updatedAt": "…"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Older backups keep the original single-dictionary shape and remain importable:
 
 ```json
 {
   "app": "wordsteps",
   "format": "dictionary",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-02T10:00:00.000Z",
-  "patterns": [
-    { "id": "uuid", "name": "ck", "createdAt": "…", "updatedAt": "…" }
-  ],
-  "words": [
-    {
-      "id": "uuid",
-      "patternId": "uuid-or-null",
-      "text": "duck",
-      "role": "noun",
-      "nounType": "animal",
-      "createdAt": "…",
-      "updatedAt": "…"
-    }
-  ]
+  "patterns": [],
+  "words": []
 }
 ```
 
@@ -205,9 +269,11 @@ storage implementation:
 - Files are validated first: wrong app/format, newer `schemaVersion`, broken JSON
   and dangling `patternId` references are rejected with a readable message.
 - Merge never overwrites. Existing entries win.
-- Matching is by `id`; a pattern with the same name but a different id on another
-  device is merged into the existing pattern.
+- Children are matched by `id` first, then by normalised name. A pattern is
+  matched by `id`, then by normalised name.
 - Duplicate words (same text in the same list, ignoring case) are skipped.
+- A legacy dictionary backup is merged into a child you choose, or into a new
+  “Restored child” if the device has no children yet.
 - Everything skipped is counted and shown to the parent — no silent data loss.
 
 ## Project layout
@@ -221,6 +287,7 @@ js/
   app.js              boot
   core/               pure logic, no DOM and no storage
     schema.js         document shape, validation, migrations
+    profiles.js       children, active child, per-child dictionary operations
     dictionary.js     pattern and word rules, plain-text import
     dictation.js      which words are available, random selection
     sentences.js      grammatical templates and sentence generation
@@ -232,7 +299,9 @@ js/
     store.js          load / transact / subscribe
   ui/
     router.js         hash routes, including dictionary sub-routes
-    dashboard.js      home screen
+    dashboard.js      active child's home screen
+    kids.js           child picker: open, add, rename, delete
+    header.js         current-child chip and switch link
     dictionary.js     patterns overview (create, rename, delete, import text)
     word-list.js      words inside a pattern, Names, or Other words
     dictate-words.js  word dictation setup, exercise and summary
@@ -254,9 +323,9 @@ can be tested without a browser.
 3. **Dictate words** — pattern and random modes, no repeats within an exercise. *(done)*
 4. **Dictate sentences** — constrained templates, "need more words" states. *(done)*
 5. **Backup/restore UI**, accessibility and offline polish, v1.0.0. *(done)*
+6. **Multiple children** — separate dictionaries with one backup, v2.0.0. *(done)*
 
-Deliberately out of scope for v1: sync, multiple child profiles, audio/TTS,
-statistics, games.
+Deliberately out of scope for now: sync, audio/TTS, statistics, games.
 
 ## License
 

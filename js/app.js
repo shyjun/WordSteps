@@ -1,5 +1,6 @@
 import { init } from './storage/store.js';
 import { startRouter, DEFAULT_ROUTE } from './ui/router.js';
+import { startHeader } from './ui/header.js';
 import { el } from './ui/dom.js';
 import { APP_VERSION } from './core/config.js';
 
@@ -50,6 +51,7 @@ async function boot() {
     return;
   }
 
+  startHeader();
   startRouter(view);
   registerServiceWorker();
 }
