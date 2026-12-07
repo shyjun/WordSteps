@@ -4,7 +4,6 @@
  */
 
 import {
-  addWord,
   addWords,
   deleteWord,
   sortWords,
@@ -90,7 +89,6 @@ function paint(state) {
         'div',
         { class: 'section-head' },
         el('h2', { class: 'section-title', text: bucket === 'names' ? 'Add names' : 'Add words' }),
-        el('button', { class: 'button ghost small', type: 'button', text: 'Add many at once', onclick: openBulkDialog }),
       ),
       addWordForm(),
       el('p', { class: 'field-hint', text: hintText() }),
@@ -161,8 +159,10 @@ function setWordOrder(order) {
 }
 
 function hintText() {
-  if (bucket === 'names') return 'Names are saved as names and can be used in sentences like "Nancy, come here."';
-  return 'Word dictation uses every word. Sentence dictation recognises common words automatically.';
+  if (bucket === 'names') {
+    return 'One name per line, or separate names with commas. Duplicates are skipped. Names can be used in sentences like "Nancy, come here."';
+  }
+  return 'One word per line, or separate words with commas. Duplicates are skipped. Sentence dictation recognises common words automatically.';
 }
 
 function emptyText() {
@@ -181,108 +181,104 @@ function statusBar() {
 
 function addWordForm() {
   const isNames = bucket === 'names';
+  const unit = isNames ? 'name' : 'word';
+  const addButton = el('button', { class: 'button add-button', type: 'submit', text: 'Add' });
+
+  const box = el('textarea', {
+    id: 'new-word-text',
+    class: 'input',
+    name: 'text',
+    rows: '3',
+    placeholder: isNames ? 'Nancy\nGeorge\nMom' : 'duck\nluck\nclock',
+    autocomplete: 'off',
+    autocapitalize: isNames ? 'words' : 'off',
+    spellcheck: 'false',
+    enterkeyhint: 'enter',
+    oninput: () => {
+      draft.text = box.value;
+      refreshAddLabel(addButton, box.value, unit);
+    },
+    onkeydown: (event) => {
+      // Enter starts a new word; Ctrl/Command+Enter adds the whole list.
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        event.currentTarget.form?.requestSubmit();
+      }
+    },
+  });
+  box.value = draft.text;
+  refreshAddLabel(addButton, box.value, unit);
+
   return el(
     'form',
     { class: 'add-word', novalidate: '', onsubmit: handleAddWord },
     el(
       'div',
-      { class: 'add-row' },
-      el(
-        'div',
-        { class: 'field grow' },
-        el('label', { for: 'new-word-text', text: isNames ? 'Name' : 'Word' }),
-        el('input', {
-          id: 'new-word-text',
-          class: 'input',
-          type: 'text',
-          name: 'text',
-          value: draft.text,
-          placeholder: isNames ? 'e.g. Nancy' : 'Type a word',
-          autocomplete: 'off',
-          autocapitalize: isNames ? 'words' : 'off',
-          spellcheck: 'false',
-          enterkeyhint: 'done',
-        }),
-      ),
-      el('button', { class: 'button add-button', type: 'submit', text: 'Add' }),
+      { class: 'field' },
+      el('label', { for: 'new-word-text', text: isNames ? 'Names' : 'Words' }),
+      box,
     ),
+    el('div', { class: 'add-actions' }, addButton),
   );
+}
+
+function refreshAddLabel(button, text, unit) {
+  const count = splitWordList(text).length;
+  button.textContent = count > 0 ? `Add ${count} ${count === 1 ? unit : `${unit}s`}` : 'Add';
 }
 
 async function handleAddWord(event) {
   event.preventDefault();
   const form = event.currentTarget;
-  const text = form.elements.namedItem('text').value;
+  const raw = form.elements.namedItem('text').value;
+  const entries = splitWordList(raw);
   const isNames = bucket === 'names';
+  const unit = isNames ? 'name' : 'word';
 
-  if (!text.trim()) {
-    setStatus('error', isNames ? 'Type a name first.' : 'Type a word first.');
-    viewEl.querySelector('#new-word-text')?.focus();
+  draft.text = raw;
+
+  if (entries.length === 0) {
+    status = { tone: 'error', text: isNames ? 'Type a name first.' : 'Type a word first.' };
+    paint(getState());
+    focusWordBox();
     return;
   }
 
-  draft = { text };
-
   try {
-    const { word } = await transact((state) =>
-      addWord(state, {
+    const summary = await transact((state) =>
+      addWords(state, {
         patternId: bucket === 'pattern' ? patternId : null,
-        text,
+        texts: entries,
         role: isNames ? 'name' : null,
       }),
     );
-    draft = { text: '' };
-    status = { tone: 'ok', text: `Added "${word.text}".` };
+
+    const added = summary.added.length;
+    const skipped = summary.skipped.length;
+    const parts = [
+      added > 0
+        ? `Added ${added} ${added === 1 ? unit : `${unit}s`}`
+        : `No new ${unit}s added`,
+    ];
+    if (skipped > 0) {
+      parts.push(`${skipped} duplicate${skipped === 1 ? '' : 's'} skipped`);
+    }
+
+    // Keep what was typed when nothing could be added, so nothing is lost.
+    // The store re-renders the screen on write, so set the draft afterwards.
+    draft.text = added > 0 ? '' : raw;
+    status = { tone: added > 0 ? 'ok' : 'warn', text: `${parts.join(' · ')}.` };
   } catch (error) {
+    draft.text = raw;
     status = { tone: 'error', text: error.message };
   }
 
   paint(getState());
-  viewEl.querySelector('#new-word-text')?.focus();
+  focusWordBox();
 }
 
-async function openBulkDialog() {
-  const isNames = bucket === 'names';
-  const fields = [
-    {
-      name: 'words',
-      label: isNames ? 'Names' : 'Words',
-      type: 'textarea',
-      rows: 6,
-      placeholder: isNames ? 'Nancy\nGeorge\nMom' : 'duck\nluck\nclock',
-      required: true,
-    },
-  ];
-
-  const summary = await formDialog({
-    title: isNames ? 'Add many names' : 'Add many words',
-    description: isNames
-      ? 'One name per line, or separated by commas. Names already in this list are skipped.'
-      : 'One word per line, or separated by commas. Words already in this list are skipped.',
-    fields,
-    confirmLabel: isNames ? 'Add names' : 'Add words',
-    submit: async (values) => {
-      const entries = splitWordList(values.words);
-      if (entries.length === 0) throw new Error('No words found in that text.');
-
-      return transact((state) =>
-        addWords(state, {
-          patternId: bucket === 'pattern' ? patternId : null,
-          texts: entries,
-          role: isNames ? 'name' : null,
-        }),
-      );
-    },
-  });
-
-  if (!summary) return;
-
-  const added = summary.added.length;
-  const skipped = summary.skipped.length;
-  const unit = isNames ? 'name' : 'word';
-  const parts = [`Added ${added} ${added === 1 ? unit : `${unit}s`}`];
-  if (skipped > 0) parts.push(`${skipped} duplicate${skipped === 1 ? '' : 's'} skipped`);
-  setStatus(added > 0 ? 'ok' : 'warn', `${parts.join(' · ')}.`);
+function focusWordBox() {
+  viewEl.querySelector('#new-word-text')?.focus();
 }
 
 function wordRow(word) {

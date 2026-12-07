@@ -674,10 +674,6 @@ a {
   min-width: 0;
 }
 
-.field.grow {
-  flex: 1 1 12rem;
-}
-
 .field label {
   font-size: 0.8125rem;
   font-weight: 600;
@@ -717,15 +713,15 @@ textarea.input {
   width: 100%;
 }
 
-.add-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.6rem;
-}
-
 .add-button {
   flex: 0 0 auto;
   min-width: 5rem;
+}
+
+.add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 
 .tag-row {

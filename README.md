@@ -39,12 +39,13 @@ field for anything else you want to remember. The dictionaries never mix.
 
 ## Status
 
-**v2.2.1** — multiple profiles, each with their own dictionary, patterns and
+**v2.3.0** — multiple profiles, each with their own dictionary, patterns and
 practice. Backups contain every profile in one plain JSON file, and older
 single-dictionary backups still import. Sentence dictation recognises everyday
 words automatically, so a plain word list is enough. Word lists can be shown in
 added or alphabetical order, exercise exit buttons require a short
 press-and-hold, and word dictation starts from **All words** by default.
+Words can be typed or pasted in bulk, one per line, straight into the word list.
 
 Release history:
 
@@ -59,6 +60,7 @@ Release history:
 - [x] Phase 9 — v2.1.0: alphabetical or added-order word lists
 - [x] Phase 10 — v2.2.0: hold-to-confirm exercise exit buttons
 - [x] Phase 11 — v2.2.1: All words is the default dictation source
+- [x] Phase 12 — v2.3.0: multi-line word entry in the word list
 
 ## Features
 
@@ -67,7 +69,7 @@ Release history:
 | Profiles | Pick whose dictionary to use, or add another. Each one has its own words, patterns and practice. |
 | Dictionary | Spelling-pattern lists (`ck`, `th`, …), Names, and Other words. A generic word can optionally belong to a pattern. |
 | Word order | Show any list in added order (the teaching order) or A–Z. Display only — storage and dictation are unaffected. |
-| Add words | One at a time, many at once, paste a list, or import a `.txt` file. Duplicates are skipped and reported. |
+| Add words | Type or paste a list straight into the word box, one word per line or comma-separated, or import a `.txt` file. Duplicates are skipped and reported. |
 | Dictate Words | All words is the default; switch to a pattern if you want to drill one group, choose how many words, then step through them with reveal, next and previous. |
 | Dictate Sentences | Sentences composed from the learner's known words using safe grammar and compatibility rules. |
 | Backup / Restore | Export every profile to `wordsteps-backup.json`; merge a file back in, with a report of anything skipped. |
@@ -130,9 +132,12 @@ Open <http://localhost:8080>. Run the tests with `npm test`.
 - **Names** is its own list for people (Nancy, George). Names are tagged as
   names and can appear in sentences.
 - **Other words** holds generic vocabulary that is not in a pattern yet.
-- Add a word and press Enter: it submits and leaves the cursor in the field, so
-  you can type a whole list quickly. **Add many at once** accepts one word per
-  line or comma-separated entries.
+- The word box is multi-line. Type or paste one word per line, or separate
+  words with commas, then press **Add**. The button counts what is waiting
+  (`Add 4 words`). Enter starts a new line; **Ctrl/⌘+Enter** adds the list
+  without reaching for the button.
+- After adding, the box clears and keeps focus for the next batch. If everything
+  typed was already in the list, the text stays in the box so nothing is lost.
 - Duplicates within the same list are skipped, ignoring case and surrounding
   spaces, and the screen tells you how many were skipped. The same spelling can
   exist in different lists or different profiles.
