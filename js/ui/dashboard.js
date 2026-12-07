@@ -68,7 +68,7 @@ export function renderDashboard(view, { state }) {
         stat(totals.patterns, 'Patterns'),
         stat(totals.words, 'Pattern words'),
         stat(totals.names, 'Names'),
-        stat(totals.otherWords, 'Other words'),
+        stat(totals.otherWords, 'Generic words'),
         stat(sentenceWords, 'Sentence words'),
       ),
       totals.patterns === 0 && totals.names === 0 && totals.otherWords === 0

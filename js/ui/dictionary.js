@@ -5,17 +5,19 @@
 
 import {
   addPattern,
-  addWord,
+  addWords,
   deletePattern,
   importWords,
   parseWordList,
   patternSummary,
   counts,
   renamePattern,
+  splitWordList,
 } from '../core/dictionary.js';
 import { getState, transact } from '../storage/store.js';
 import { el } from './dom.js';
 import { confirmDialog, formDialog } from './dialogs.js';
+import { describeAdd } from './add-summary.js';
 
 let viewEl = null;
 let status = null;
@@ -63,8 +65,8 @@ function paint(state) {
         el(
           'div',
           { class: 'button-row' },
-          el('button', { class: 'button small', type: 'button', text: 'Add generic word', onclick: openAddGenericWord }),
-          el('button', { class: 'button ghost small', type: 'button', text: 'Add name', onclick: openAddName }),
+          el('button', { class: 'button small', type: 'button', text: 'Add generic words', onclick: openAddGenericWord }),
+          el('button', { class: 'button ghost small', type: 'button', text: 'Add names', onclick: openAddName }),
         ),
       ),
       el('p', { class: 'field-hint', text: 'Generic words are used in word dictation. Sentence dictation recognises common words by itself. Names are kept separate.' }),
@@ -96,7 +98,7 @@ function paint(state) {
         'ul',
         { class: 'list' },
         bucketRow('Names', '#/dictionary/names', totals.names, 'People and names your child knows'),
-        bucketRow('Other words', '#/dictionary/other', totals.otherWords, 'Generic words not in a spelling pattern'),
+        bucketRow('Generic words', '#/dictionary/other', totals.otherWords, 'Words not in a spelling pattern'),
       ),
     ),
   );
@@ -127,7 +129,7 @@ function importSection() {
       },
     },
     el('option', { value: 'pattern', text: 'A named list' }),
-    el('option', { value: 'other', text: 'Other words' }),
+    el('option', { value: 'other', text: 'Generic words' }),
   );
   destination.value = importDraft.destination;
 
@@ -275,7 +277,7 @@ async function handleImportSubmit(event) {
 }
 
 function importSummary(result, listName) {
-  const target = listName ? `"${result.pattern?.name ?? listName}"` : 'Other words';
+  const target = listName ? `"${result.pattern?.name ?? listName}"` : 'Generic words';
   const added = result.added === 0
     ? `No new words added to ${target}`
     : `Added ${result.added} ${result.added === 1 ? 'word' : 'words'} to ${target}`;
@@ -412,43 +414,70 @@ async function openAddGenericWord() {
     ...state.patterns.map((pattern) => ({ value: pattern.id, label: pattern.name })),
   ];
 
-  const created = await formDialog({
-    title: 'Add generic word',
-    description: 'Generic words work in word dictation. Sentence dictation recognises common words automatically. You can optionally assign this word to a spelling pattern.',
+  const summary = await formDialog({
+    title: 'Add generic words',
+    description: 'Add one word per line, or separate words with commas. Generic words work in word dictation, and sentence dictation recognises common words automatically. You can optionally assign them all to a spelling pattern.',
     fields: [
-      { name: 'text', label: 'Word', type: 'text', placeholder: 'e.g. water, theatre, chicken', required: true },
+      {
+        name: 'texts',
+        label: 'Words',
+        type: 'textarea',
+        rows: 4,
+        placeholder: 'water\ntheatre\nchicken',
+        hint: 'One word per line, or separated by commas.',
+        required: true,
+      },
       { name: 'patternId', label: 'Pattern (optional)', type: 'select', options: patternOptions, value: '' },
     ],
-    confirmLabel: 'Add word',
+    confirmLabel: 'Add words',
     submit: async (values) => {
-      const { word } = await transact((s) =>
-        addWord(s, {
+      const entries = splitWordList(values.texts);
+      if (entries.length === 0) throw new Error('No words found in that text.');
+
+      const result = await transact((s) =>
+        addWords(s, {
           patternId: values.patternId || null,
-          text: values.text,
+          texts: entries,
         }),
       );
-      return word;
+
+      // Keep the dialog open when nothing could be added, so nothing is lost.
+      if (result.added.length === 0) throw new Error(describeAdd(result, 'word'));
+      return result;
     },
   });
 
-  if (created) setStatus('ok', `Added "${created.text}".`);
+  if (summary) setStatus('ok', describeAdd(summary, 'word'));
 }
 
 async function openAddName() {
-  const created = await formDialog({
-    title: 'Add name',
+  const summary = await formDialog({
+    title: 'Add names',
     description: 'Names can be anything your child knows: George, Nancy, Mom, Grandma...',
     fields: [
-      { name: 'text', label: 'Name', type: 'text', placeholder: 'e.g. Nancy', required: true },
+      {
+        name: 'texts',
+        label: 'Names',
+        type: 'textarea',
+        rows: 4,
+        placeholder: 'Nancy\nGeorge\nMom',
+        hint: 'One name per line, or separated by commas.',
+        required: true,
+      },
     ],
-    confirmLabel: 'Add name',
+    confirmLabel: 'Add names',
     submit: async (values) => {
-      const { word } = await transact((s) =>
-        addWord(s, { patternId: null, text: values.text, role: 'name' }),
+      const entries = splitWordList(values.texts);
+      if (entries.length === 0) throw new Error('No names found in that text.');
+
+      const result = await transact((s) =>
+        addWords(s, { patternId: null, texts: entries, role: 'name' }),
       );
-      return word;
+
+      if (result.added.length === 0) throw new Error(describeAdd(result, 'name'));
+      return result;
     },
   });
 
-  if (created) setStatus('ok', `Added name "${created.text}".`);
+  if (summary) setStatus('ok', describeAdd(summary, 'name'));
 }

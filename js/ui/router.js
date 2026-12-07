@@ -40,7 +40,7 @@ function resolve(path) {
     return {
       render: renderWordList,
       params: { bucket: 'other' },
-      title: () => 'Other words',
+      title: () => 'Generic words',
     };
   }
 

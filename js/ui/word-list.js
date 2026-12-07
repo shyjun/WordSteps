@@ -1,5 +1,5 @@
 /**
- * Word list for a pattern, Names, or Other generic words (no pattern).
+ * Word list for a pattern, Names, or generic words with no pattern.
  * Words are shown in the order they were added (teaching order).
  */
 
@@ -14,6 +14,7 @@ import {
 import { getState, transact } from '../storage/store.js';
 import { el } from './dom.js';
 import { confirmDialog, formDialog } from './dialogs.js';
+import { describeAdd } from './add-summary.js';
 
 const WORD_ORDER_KEY = 'wordsteps:word-order';
 const WORD_ORDERS = new Set(['added', 'alphabetical']);
@@ -64,7 +65,7 @@ function paint(state) {
 
   const pattern = bucket === 'pattern' ? state.patterns.find((entry) => entry.id === patternId) : null;
   const list = sortWords(visibleWords(state), wordOrder);
-  const title = pattern ? pattern.name : bucket === 'names' ? 'Names' : 'Other words';
+  const title = pattern ? pattern.name : bucket === 'names' ? 'Names' : 'Generic words';
 
   viewEl.replaceChildren(
     el(
@@ -167,7 +168,7 @@ function hintText() {
 
 function emptyText() {
   if (bucket === 'names') return 'No names yet. Add the first name above.';
-  if (bucket === 'other') return 'No other words yet. Add a generic word above.';
+  if (bucket === 'other') return 'No generic words yet. Add one above.';
   return 'No words yet. Add the first one above.';
 }
 function statusBar() {
@@ -254,20 +255,11 @@ async function handleAddWord(event) {
     );
 
     const added = summary.added.length;
-    const skipped = summary.skipped.length;
-    const parts = [
-      added > 0
-        ? `Added ${added} ${added === 1 ? unit : `${unit}s`}`
-        : `No new ${unit}s added`,
-    ];
-    if (skipped > 0) {
-      parts.push(`${skipped} duplicate${skipped === 1 ? '' : 's'} skipped`);
-    }
 
     // Keep what was typed when nothing could be added, so nothing is lost.
     // The store re-renders the screen on write, so set the draft afterwards.
     draft.text = added > 0 ? '' : raw;
-    status = { tone: added > 0 ? 'ok' : 'warn', text: `${parts.join(' · ')}.` };
+    status = { tone: added > 0 ? 'ok' : 'warn', text: describeAdd(summary, unit) };
   } catch (error) {
     draft.text = raw;
     status = { tone: 'error', text: error.message };

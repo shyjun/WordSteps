@@ -225,7 +225,7 @@ export function addWords(state, { patternId = null, texts, role = null, nounType
  *
  * A non-empty `patternName` creates that pattern if it does not exist yet, or
  * reuses a matching pattern ignoring case. An empty name imports into the
- * no-pattern "Other words" list. The input state is never mutated.
+ * no-pattern "Generic words" list. The input state is never mutated.
  */
 export function importWords(state, { texts, patternName = '' }) {
   const parsed = parseWordList(texts);

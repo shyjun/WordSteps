@@ -27,7 +27,7 @@ field for anything else you want to remember. The dictionaries never mix.
 ## At a glance
 
 - Multiple independent profiles on one device, switching instantly
-- Spelling-pattern lists, Names, and Other words
+- Spelling-pattern lists, Names, and Generic words
 - Word dictation with the word hidden until you reveal it, and no repeats in an
   exercise
 - Sentence dictation composed from the learner's own words, with safe grammar
@@ -39,13 +39,14 @@ field for anything else you want to remember. The dictionaries never mix.
 
 ## Status
 
-**v2.3.0** — multiple profiles, each with their own dictionary, patterns and
+**v2.3.1** — multiple profiles, each with their own dictionary, patterns and
 practice. Backups contain every profile in one plain JSON file, and older
 single-dictionary backups still import. Sentence dictation recognises everyday
 words automatically, so a plain word list is enough. Word lists can be shown in
 added or alphabetical order, exercise exit buttons require a short
 press-and-hold, and word dictation starts from **All words** by default.
-Words can be typed or pasted in bulk, one per line, straight into the word list.
+Words can be typed or pasted in bulk, one per line, on every screen that adds
+words — including the **Add generic words** and **Add names** dialogs.
 
 Release history:
 
@@ -61,15 +62,16 @@ Release history:
 - [x] Phase 10 — v2.2.0: hold-to-confirm exercise exit buttons
 - [x] Phase 11 — v2.2.1: All words is the default dictation source
 - [x] Phase 12 — v2.3.0: multi-line word entry in the word list
+- [x] Phase 13 — v2.3.1: bulk entry in the add dialogs, and one name for generic words
 
 ## Features
 
 | Area | What it does |
 | --- | --- |
 | Profiles | Pick whose dictionary to use, or add another. Each one has its own words, patterns and practice. |
-| Dictionary | Spelling-pattern lists (`ck`, `th`, …), Names, and Other words. A generic word can optionally belong to a pattern. |
+| Dictionary | Spelling-pattern lists (`ck`, `th`, …), Names, and Generic words. A generic word can optionally belong to a pattern. |
 | Word order | Show any list in added order (the teaching order) or A–Z. Display only — storage and dictation are unaffected. |
-| Add words | Type or paste a list straight into the word box, one word per line or comma-separated, or import a `.txt` file. Duplicates are skipped and reported. |
+| Add words | Type or paste a list straight into the word box, one word per line or comma-separated, or import a `.txt` file. The **Add generic words** and **Add names** dialogs accept a list too. Duplicates are skipped and reported. |
 | Dictate Words | All words is the default; switch to a pattern if you want to drill one group, choose how many words, then step through them with reveal, next and previous. |
 | Dictate Sentences | Sentences composed from the learner's known words using safe grammar and compatibility rules. |
 | Backup / Restore | Export every profile to `wordsteps-backup.json`; merge a file back in, with a report of anything skipped. |
@@ -131,7 +133,10 @@ Open <http://localhost:8080>. Run the tests with `npm test`.
   added order unless you switch the display to A–Z.
 - **Names** is its own list for people (Nancy, George). Names are tagged as
   names and can appear in sentences.
-- **Other words** holds generic vocabulary that is not in a pattern yet.
+- **Generic words** holds vocabulary that is not in a pattern yet. The
+  **Add generic words** dialog takes a whole list at once, and optionally puts
+  all of those words into one pattern.
+- The **Add names** dialog also takes several names at once, one per line.
 - The word box is multi-line. Type or paste one word per line, or separate
   words with commas, then press **Add**. The button counts what is waiting
   (`Add 4 words`). Enter starts a new line; **Ctrl/⌘+Enter** adds the list
@@ -152,7 +157,7 @@ Open <http://localhost:8080>. Run the tests with `npm test`.
 ### Importing a text file
 
 On the Dictionary screen, choose **Import from text file**, then pick a `.txt`
-file. Choose a named list or Other words. Every non-empty line is one word, and
+file. Choose a named list or Generic words. Every non-empty line is one word, and
 commas also separate words. Blank lines and duplicates are skipped. Importing
 into an existing list name merges into that list. Imported words are plain
 vocabulary and work with both word and sentence dictation immediately.
@@ -181,7 +186,7 @@ vocabulary and work with both word and sentence dictation immediately.
 - Sentences are built from the words in the active dictionary using 17
   grammatical templates. It is not free-form AI: a sentence is produced only
   when the required words and compatible word types are present.
-- The engine uses the whole word bag — patterns, Names and Other words — so
+- The engine uses the whole word bag — patterns, Names and Generic words — so
   `Come here and play` or `The cat can run` becomes possible as soon as those
   words are in the dictionary.
 - **No tagging is needed.** WordSteps recognises roughly 12,300 headwords across
@@ -370,12 +375,13 @@ js/
     kids.js           profile picker: open, add, rename, delete
     header.js         active-profile chip and switch link
     dictionary.js     patterns overview (create, rename, delete, import text)
-    word-list.js      words in a pattern, Names, or Other words; ordering
+    word-list.js      words in a pattern, Names, or Generic words; ordering
     dictate-words.js  word dictation setup, exercise and summary
     dictate-sentences.js  sentence dictation setup, exercise and summary
     hold-button.js    press-and-hold confirmation button
     backup.js         export, dry-run merge, restore report
     dialogs.js        native <dialog> forms and confirmations
+    add-summary.js    shared "Added N words · M skipped" wording
     dom.js            tiny element helper
 tests/                node:test suites for core logic
 ```
