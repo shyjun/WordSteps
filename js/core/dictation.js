@@ -10,14 +10,35 @@ import { normalizeText } from './util.js';
  * `patternId === null` means the whole dictionary: every pattern plus Special
  * Words, de-duplicated by spelling (the same word may legitimately exist in two
  * lists, but dictating it twice in one exercise is pointless).
+ *
+ * `addedWithinDays` narrows the pool to words whose `createdAt` falls inside
+ * that many days before `now`. Words without a usable timestamp are left out,
+ * because their age is unknown. `now` is injectable for deterministic tests.
  */
-export function wordsForDictation(state, patternId = null) {
-  if (patternId !== null) {
-    return state.words.filter((word) => word.patternId === patternId);
+export function wordsForDictation(
+  state,
+  patternId = null,
+  { addedWithinDays = null, now = Date.now() } = {},
+) {
+  let pool = patternId !== null
+    ? state.words.filter((word) => word.patternId === patternId)
+    : state.words;
+
+  if (addedWithinDays !== null && addedWithinDays !== undefined) {
+    const days = Number(addedWithinDays);
+    if (!Number.isFinite(days) || days <= 0) return [];
+
+    const cutoff = now - days * 24 * 60 * 60 * 1000;
+    pool = pool.filter((word) => {
+      const created = Date.parse(word.createdAt ?? '');
+      return Number.isFinite(created) && created >= cutoff;
+    });
   }
 
+  if (patternId !== null) return pool;
+
   const seen = new Set();
-  return state.words.filter((word) => {
+  return pool.filter((word) => {
     const key = normalizeText(word.text);
     if (seen.has(key)) return false;
     seen.add(key);
@@ -44,7 +65,11 @@ export function pickRandomWords(words, count, rng = Math.random) {
 }
 
 /** Human label for where an exercise's words come from. */
-export function dictationSourceLabel(state, patternId) {
+export function dictationSourceLabel(state, patternId = null, addedWithinDays = null) {
+  if (addedWithinDays !== null && addedWithinDays !== undefined) {
+    const days = Number(addedWithinDays);
+    return `Words added in the last ${days === 1 ? 'day' : `${days} days`}`;
+  }
   if (patternId === null) return 'All words';
   return state.patterns.find((pattern) => pattern.id === patternId)?.name ?? 'Deleted pattern';
 }

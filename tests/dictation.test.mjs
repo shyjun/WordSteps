@@ -97,3 +97,77 @@ test('source labels name the pattern or say All words', () => {
   assert.equal(dictationSourceLabel(state, null), 'All words');
   assert.equal(dictationSourceLabel(state, 'gone'), 'Deleted pattern');
 });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FIXED_NOW = Date.parse('2026-12-09T12:00:00Z');
+
+function datedState() {
+  const ago = (days) => new Date(FIXED_NOW - days * DAY_MS).toISOString();
+  const word = (id, text, days) => ({
+    id,
+    patternId: null,
+    text,
+    role: null,
+    createdAt: days === null ? null : ago(days),
+  });
+
+  return {
+    schemaVersion: 1,
+    patterns: [],
+    settings: {},
+    words: [
+      word('a', 'today', 0),
+      word('b', 'twodays', 2),
+      word('c', 'week', 6),
+      word('d', 'edge', 7),
+      word('e', 'old', 40),
+      word('f', 'unknown', null),
+      { ...word('g', 'broken', 1), createdAt: 'not-a-date' },
+      { ...word('h', 'today', 1), createdAt: 'not-a-date' },
+    ],
+  };
+}
+
+test('recently-added mode keeps only words inside the day window', () => {
+  const texts = wordsForDictation(datedState(), null, {
+    addedWithinDays: 7,
+    now: FIXED_NOW,
+  }).map((word) => word.text);
+
+  assert.deepEqual(texts, ['today', 'twodays', 'week', 'edge']);
+});
+
+test('the day window boundary is inclusive and scales with the number of days', () => {
+  const pool = (days) => wordsForDictation(datedState(), null, {
+    addedWithinDays: days,
+    now: FIXED_NOW,
+  }).map((word) => word.text);
+
+  assert.deepEqual(pool(1), ['today']);
+  assert.deepEqual(pool(3), ['today', 'twodays']);
+  assert.deepEqual(pool(40), ['today', 'twodays', 'week', 'edge', 'old']);
+});
+
+test('words without a usable createdAt stay out of the recent pool', () => {
+  const texts = wordsForDictation(datedState(), null, {
+    addedWithinDays: 365,
+    now: FIXED_NOW,
+  }).map((word) => word.text);
+
+  assert.ok(!texts.includes('unknown'));
+  assert.ok(!texts.includes('broken'));
+});
+
+test('an invalid day count yields no words instead of everything', () => {
+  const empty = { patterns: [], words: datedState().words };
+
+  assert.deepEqual(wordsForDictation(empty, null, { addedWithinDays: 0, now: FIXED_NOW }), []);
+  assert.deepEqual(wordsForDictation(empty, null, { addedWithinDays: -5, now: FIXED_NOW }), []);
+  assert.deepEqual(wordsForDictation(empty, null, { addedWithinDays: Number.NaN, now: FIXED_NOW }), []);
+});
+
+test('the recent label reads naturally for one day and many days', () => {
+  assert.equal(dictationSourceLabel({}, null, 7), 'Words added in the last 7 days');
+  assert.equal(dictationSourceLabel({}, null, 1), 'Words added in the last day');
+  assert.equal(dictationSourceLabel({ patterns: [] }, null, null), 'All words');
+});

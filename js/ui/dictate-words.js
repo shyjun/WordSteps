@@ -18,7 +18,7 @@ import { holdButton } from './hold-button.js';
 let viewEl = null;
 let session = null;
 let finished = false;
-let setup = { mode: 'all', patternId: null, count: 10 };
+let setup = { mode: 'all', patternId: null, count: 10, recentDays: 7 };
 let setupError = null;
 let keyHandler = null;
 
@@ -85,9 +85,10 @@ function paintSetup(state) {
       { class: 'radio-list' },
       modeOption('all', 'All words', 'Everything in the dictionary, including names and other words.', false),
       modeOption('pattern', 'A spelling pattern', 'Practise one word group, such as "ck".', patterns.length === 0),
+      modeOption('recent', 'Recently learned', 'Only words added in the last few days.', false),
     ),
     patterns.length === 0
-      ? el('p', { class: 'field-hint', text: 'No patterns have words yet, so use All words.' })
+      ? el('p', { class: 'field-hint', text: 'No patterns have words yet.' })
       : null,
   );
 
@@ -119,6 +120,33 @@ function paintSetup(state) {
   );
   patternField.hidden = setup.mode !== 'pattern';
 
+  const daysInput = el('input', {
+    class: 'input',
+    type: 'number',
+    id: 'recent-days',
+    name: 'recent-days',
+    min: '1',
+    step: '1',
+    inputmode: 'numeric',
+    value: String(setup.recentDays),
+    oninput: (event) => {
+      setup.recentDays = Number(event.target.value);
+      refreshAvailability();
+    },
+  });
+
+  const daysField = el(
+    'div',
+    { class: 'count-row' },
+    el(
+      'div',
+      { class: 'field' },
+      el('label', { for: 'recent-days', text: 'Added in the last (days)' }),
+      daysInput,
+    ),
+  );
+  daysField.hidden = setup.mode !== 'recent';
+
   const availability = el('p', { class: 'hint' });
 
   const countInput = el('input', {
@@ -132,6 +160,7 @@ function paintSetup(state) {
     value: String(setup.count),
     oninput: (event) => {
       setup.count = Number(event.target.value);
+      refreshAvailability();
     },
   });
 
@@ -147,6 +176,7 @@ function paintSetup(state) {
     },
     modeField,
     patternField,
+    daysField,
     el(
       'div',
       { class: 'count-row' },
@@ -216,34 +246,69 @@ function refreshAvailability() {
   const countInput = form.querySelector('#word-count');
   const availability = form.querySelector('.count-row .hint');
   const patternField = form.querySelector('#pattern-select')?.closest('.field');
+  const daysField = form.querySelector('#recent-days')?.closest('.count-row');
   if (!availability || !countInput) return;
 
   const state = getState();
-  const available =
-    setup.mode === 'pattern'
-      ? wordsForDictation(state, setup.patternId ?? select?.value)
-      : wordsForDictation(state, null);
+  const days = setup.mode === 'recent' ? chosenDays() : null;
+  let available;
 
-  availability.textContent = `${available.length} ${
-    available.length === 1 ? 'word' : 'words'
-  } available`;
+  if (setup.mode === 'recent') {
+    available = days === null ? [] : wordsForDictation(state, null, { addedWithinDays: days });
+  } else if (setup.mode === 'pattern') {
+    available = wordsForDictation(state, setup.patternId ?? select?.value);
+  } else {
+    available = wordsForDictation(state, null);
+  }
+
+  availability.textContent =
+    setup.mode === 'recent' && days === null
+      ? 'Enter a number of days.'
+      : `${available.length} ${available.length === 1 ? 'word' : 'words'} available`;
   countInput.max = String(Math.max(1, available.length));
-  if (Number(countInput.value) > available.length) {
+  if (available.length > 0 && Number(countInput.value) > available.length) {
     countInput.value = String(available.length);
     setup.count = available.length;
   }
   if (patternField) patternField.hidden = setup.mode !== 'pattern';
+  if (daysField) daysField.hidden = setup.mode !== 'recent';
+}
+
+/** The days field as a whole number, or null when it is empty or invalid. */
+function chosenDays() {
+  const days = Number(setup.recentDays);
+  return Number.isInteger(days) && days >= 1 ? days : null;
+}
+
+function daysLabel(days) {
+  return days === 1 ? 'day' : `${days} days`;
 }
 
 function startFromSetup(rawCount) {
   const state = getState();
+  const days = setup.mode === 'recent' ? chosenDays() : null;
+
+  if (setup.mode === 'recent' && days === null) {
+    setupError = 'Choose how many days back to look, at least one.';
+    paintSetup(state);
+    return;
+  }
+
   const available =
     setup.mode === 'pattern'
       ? wordsForDictation(state, setup.patternId)
-      : wordsForDictation(state, null);
+      : setup.mode === 'recent'
+        ? wordsForDictation(state, null, { addedWithinDays: days })
+        : wordsForDictation(state, null);
 
   if (setup.mode === 'pattern' && available.length === 0) {
     setupError = 'That pattern has no words yet.';
+    paintSetup(state);
+    return;
+  }
+
+  if (setup.mode === 'recent' && available.length === 0) {
+    setupError = `No words were added in the last ${daysLabel(days)}. Try a larger number or add new words.`;
     paintSetup(state);
     return;
   }
@@ -258,6 +323,7 @@ function startFromSetup(rawCount) {
   startSession({
     mode: setup.mode,
     patternId: setup.mode === 'pattern' ? setup.patternId : null,
+    recentDays: setup.mode === 'recent' ? days : null,
     count: Math.min(requested, available.length),
   });
 }
@@ -268,7 +334,11 @@ function startFromSetup(rawCount) {
 
 function startSession(settings) {
   const state = getState();
-  const pool = wordsForDictation(state, settings.patternId);
+  const pool = wordsForDictation(
+    state,
+    settings.patternId,
+    settings.mode === 'recent' ? { addedWithinDays: settings.recentDays } : {},
+  );
   const items = pickRandomWords(pool, settings.count);
 
   if (items.length === 0) {
@@ -278,7 +348,12 @@ function startSession(settings) {
     return;
   }
 
-  setup = { mode: settings.mode, patternId: settings.patternId, count: items.length };
+  setup = {
+    mode: settings.mode,
+    patternId: settings.patternId,
+    count: items.length,
+    recentDays: settings.recentDays ?? setup.recentDays ?? 7,
+  };
   session = { items, index: 0, revealed: false, settings: { ...settings, count: items.length } };
   finished = false;
   paintExercise(state);
@@ -289,7 +364,11 @@ function paintExercise(state) {
 
   const total = session.items.length;
   const current = session.items[session.index];
-  const source = dictationSourceLabel(state, session.settings.patternId);
+  const source = dictationSourceLabel(
+    state,
+    session.settings.patternId,
+    session.settings.mode === 'recent' ? session.settings.recentDays : null,
+  );
   const percent = ((session.index + 1) / total) * 100;
 
   const wordNode = session.revealed
@@ -452,8 +531,12 @@ function paintSummary(state) {
   detachKeys();
 
   const total = session.items.length;
-  const source = dictationSourceLabel(state, session.settings.patternId);
+  const days = session.settings.mode === 'recent' ? session.settings.recentDays : null;
+  const source = dictationSourceLabel(state, session.settings.patternId, days);
   const label = source === 'All words' ? 'the whole dictionary' : `"${source}"`;
+  const practised = days !== null
+    ? `You practised ${total} ${total === 1 ? 'word' : 'words'} added in the last ${daysLabel(days)}.`
+    : `You practised ${total} ${total === 1 ? 'word' : 'words'} from ${label}.`;
 
   viewEl.replaceChildren(
     el(
@@ -462,7 +545,7 @@ function paintSummary(state) {
       el('h1', { text: 'Exercise complete' }),
       el('p', {
         class: 'lead',
-        text: `You practised ${total} ${total === 1 ? 'word' : 'words'} from ${label}.`,
+        text: practised,
       }),
     ),
     el(

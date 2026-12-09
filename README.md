@@ -28,6 +28,7 @@ field for anything else you want to remember. The dictionaries never mix.
 
 - Multiple independent profiles on one device, switching instantly
 - Spelling-pattern lists, Names, and Generic words
+- Practise only the words added recently, such as this week's spelling list
 - Word dictation with the word hidden until you reveal it, and no repeats in an
   exercise
 - Sentence dictation composed from the learner's own words, with safe grammar
@@ -39,14 +40,15 @@ field for anything else you want to remember. The dictionaries never mix.
 
 ## Status
 
-**v2.3.1** — multiple profiles, each with their own dictionary, patterns and
+**v2.4.0** — multiple profiles, each with their own dictionary, patterns and
 practice. Backups contain every profile in one plain JSON file, and older
 single-dictionary backups still import. Sentence dictation recognises everyday
 words automatically, so a plain word list is enough. Word lists can be shown in
 added or alphabetical order, exercise exit buttons require a short
 press-and-hold, and word dictation starts from **All words** by default.
 Words can be typed or pasted in bulk, one per line, on every screen that adds
-words — including the **Add generic words** and **Add names** dialogs.
+words — including the **Add generic words** and **Add names** dialogs. Word
+dictation can also be limited to words added in the last few days.
 
 Release history:
 
@@ -63,6 +65,7 @@ Release history:
 - [x] Phase 11 — v2.2.1: All words is the default dictation source
 - [x] Phase 12 — v2.3.0: multi-line word entry in the word list
 - [x] Phase 13 — v2.3.1: bulk entry in the add dialogs, and one name for generic words
+- [x] Phase 14 — v2.4.0: practise only words added in the last few days
 
 ## Features
 
@@ -72,7 +75,7 @@ Release history:
 | Dictionary | Spelling-pattern lists (`ck`, `th`, …), Names, and Generic words. A generic word can optionally belong to a pattern. |
 | Word order | Show any list in added order (the teaching order) or A–Z. Display only — storage and dictation are unaffected. |
 | Add words | Type or paste a list straight into the word box, one word per line or comma-separated, or import a `.txt` file. The **Add generic words** and **Add names** dialogs accept a list too. Duplicates are skipped and reported. |
-| Dictate Words | All words is the default; switch to a pattern if you want to drill one group, choose how many words, then step through them with reveal, next and previous. |
+| Dictate Words | All words is the default; switch to a pattern, or limit the exercise to words added in the last N days. Choose how many words, then step through them with reveal, next and previous. |
 | Dictate Sentences | Sentences composed from the learner's known words using safe grammar and compatibility rules. |
 | Backup / Restore | Export every profile to `wordsteps-backup.json`; merge a file back in, with a report of anything skipped. |
 | Offline | A service worker precaches the whole app; IndexedDB holds the data. |
@@ -167,6 +170,11 @@ vocabulary and work with both word and sentence dictation immediately.
 - **All words** is selected by default. Switch to **A spelling pattern** if you
   want to drill one group, such as `ck`. Then choose how many words to practise;
   ask for more than exist and the exercise uses everything available.
+- **Recently learned** limits the pool to words added within a number of days
+  (7 by default). It ignores spelling patterns, so it is the quick way to test
+  this week's words. Words saved before dates were recorded, or imported
+  without a date, stay available under **All words** but cannot appear in this
+  mode.
 - Each word appears at most once per exercise and the order is randomised. In
   **All words**, a spelling that exists in two patterns is practised once.
 - The word starts hidden because the learner can see the screen. Tap **Reveal
