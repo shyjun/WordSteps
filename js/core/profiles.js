@@ -13,6 +13,7 @@
  */
 
 import { createEmptyState, migrate } from './schema.js';
+import { createStarterDictionary } from './starter-words.js';
 import { newId, normalizeText, nowIso, tidyText } from './util.js';
 
 export const PROFILES_SCHEMA_VERSION = 2;
@@ -161,13 +162,22 @@ export function migrateProfiles(raw) {
   fail('invalid-profiles', 'WordSteps could not read the saved data.');
 }
 
-/** Add a child, give it an empty dictionary, and make it active. */
-export function addChild(root, { name, grade = null } = {}) {
+/**
+ * Add a child and make it active.
+ *
+ * With `starterWords`, the new dictionary begins with the basic starter list
+ * so word and sentence practice work immediately. Otherwise it starts empty.
+ */
+export function addChild(root, { name, grade = null, starterWords = false } = {}) {
   const tidyName = tidyText(name);
   if (!tidyName) fail('missing-child-name', 'Enter a name.');
   assertUniqueName(root.children, tidyName);
 
-  const child = createChildRecord({ name: tidyName, grade });
+  const child = createChildRecord({
+    name: tidyName,
+    grade,
+    dictionary: starterWords ? createStarterDictionary() : createEmptyState(),
+  });
   const next = structuredClone(root);
   next.children.push(child);
   next.activeChildId = child.id;

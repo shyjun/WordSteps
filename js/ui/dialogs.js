@@ -70,8 +70,8 @@ export function confirmDialog({ title, message, confirmLabel = 'Delete', danger 
 /**
  * A small form in a dialog.
  *
- * fields: [{ name, label, type: 'text' | 'textarea' | 'select', value,
- *            placeholder, rows, options, hint, required }]
+ * fields: [{ name, label, type: 'text' | 'textarea' | 'select' | 'checkbox',
+ *            value, checked, placeholder, rows, options, hint, required }]
  * submit(values) is awaited. If it throws, the message is shown and the dialog
  * stays open. Whatever submit returns is handed back to the caller.
  */
@@ -85,6 +85,24 @@ export function formDialog({ title, description, fields, confirmLabel = 'Save', 
     const fieldNodes = fields.map((field) => {
       const id = `dialog-field-${field.name}`;
       let control;
+
+      if (field.type === 'checkbox') {
+        control = el('input', { id, type: 'checkbox' });
+        control.checked = Boolean(field.checked);
+        controls.set(field.name, control);
+
+        return el(
+          'div',
+          { class: 'field checkbox-field' },
+          el(
+            'label',
+            { class: 'checkbox-label', for: id },
+            control,
+            el('span', { text: field.label }),
+          ),
+          field.hint ? el('p', { class: 'field-hint', text: field.hint }) : null,
+        );
+      }
 
       if (field.type === 'select') {
         control = el(
@@ -157,7 +175,10 @@ export function formDialog({ title, description, fields, confirmLabel = 'Save', 
       event.preventDefault();
 
       const values = Object.fromEntries(
-        [...controls].map(([name, node]) => [name, node.value.trim()]),
+        [...controls].map(([name, node]) => [
+          name,
+          node.type === 'checkbox' ? node.checked : node.value.trim(),
+        ]),
       );
 
       const missing = fields.find((field) => field.required && !values[field.name]);

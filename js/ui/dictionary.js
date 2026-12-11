@@ -14,7 +14,7 @@ import {
   renamePattern,
   splitWordList,
 } from '../core/dictionary.js';
-import { getState, transact } from '../storage/store.js';
+import { addStarterWords, getState, transact } from '../storage/store.js';
 import { el } from './dom.js';
 import { confirmDialog, formDialog } from './dialogs.js';
 import { describeAdd } from './add-summary.js';
@@ -38,6 +38,15 @@ export function renderDictionary(view, { state }) {
 function setStatus(tone, text) {
   status = { tone, text };
   paint(getState());
+}
+
+async function seedStarterWords() {
+  try {
+    await addStarterWords();
+    setStatus('', 'Starter words added. You can edit or delete the list any time.');
+  } catch (error) {
+    setStatus('error', error?.message ?? 'Could not add the starter words.');
+  }
 }
 
 function paint(state) {
@@ -87,6 +96,18 @@ function paint(state) {
             'div',
             { class: 'empty' },
             el('p', { text: 'No patterns yet. Create one for a spelling pattern your child is learning, such as "ck" or "th".' }),
+            totals.words === 0 && totals.names === 0 && totals.otherWords === 0
+              ? el(
+                  'div',
+                  { class: 'button-row' },
+                  el('button', {
+                    class: 'button small',
+                    type: 'button',
+                    text: 'Add starter words',
+                    onclick: seedStarterWords,
+                  }),
+                )
+              : null,
             el('p', { class: 'hint', text: 'When you add a generic word, you can optionally assign it to a pattern.' }),
           ),
     ),

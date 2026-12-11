@@ -1,7 +1,8 @@
 import { counts } from '../core/dictionary.js';
+import { STARTER_PATTERN_NAME } from '../core/starter-words.js';
 import { effectiveTags } from '../core/word-types.js';
 import { APP_VERSION } from '../core/config.js';
-import { getActiveChild } from '../storage/store.js';
+import { addStarterWords, getActiveChild } from '../storage/store.js';
 import { el, formatDate } from './dom.js';
 
 const SECTIONS = [
@@ -31,6 +32,16 @@ const SECTIONS = [
   },
 ];
 
+async function seedStarterWords(button) {
+  button.disabled = true;
+  try {
+    await addStarterWords();
+  } catch (error) {
+    button.disabled = false;
+    window.alert(error?.message ?? 'Could not add the starter words.');
+  }
+}
+
 function stat(value, label) {
   return el(
     'div',
@@ -46,6 +57,12 @@ export function renderDashboard(view, { state }) {
   const child = getActiveChild();
   const childName = child?.name ?? 'your child';
   const neverBackedUp = !state.settings?.lastBackupAt;
+  const isEmpty = totals.patterns === 0 && totals.names === 0 && totals.otherWords === 0;
+  const starterOnly =
+    state.patterns.length === 1 &&
+    state.patterns[0].name === STARTER_PATTERN_NAME &&
+    state.words.length > 0 &&
+    state.words.every((word) => word.patternId === state.patterns[0].id);
 
   view.replaceChildren(
     el(
@@ -71,12 +88,33 @@ export function renderDashboard(view, { state }) {
         stat(totals.otherWords, 'Generic words'),
         stat(sentenceWords, 'Sentence words'),
       ),
-      totals.patterns === 0 && totals.names === 0 && totals.otherWords === 0
-        ? el('p', {
-            class: 'hint',
-            text: 'Nothing here yet. Start by adding a spelling pattern and a few words.',
-          })
-        : null,
+      isEmpty
+        ? el(
+            'div',
+            { class: 'empty' },
+            el('p', { text: 'Nothing here yet. Add a spelling pattern and a few words, or start with the starter words.' }),
+            el(
+              'div',
+              { class: 'button-row' },
+              el('button', {
+                class: 'button small',
+                type: 'button',
+                text: 'Add starter words',
+                onclick: (event) => seedStarterWords(event.currentTarget),
+              }),
+              el('a', { class: 'button small ghost', href: '#/dictionary', text: 'Open dictionary' }),
+            ),
+            el('p', {
+              class: 'hint',
+              text: 'Starter words are 30 basic words so word and sentence practice work right away. You can delete the list later.',
+            }),
+          )
+        : starterOnly
+          ? el('p', {
+              class: 'hint',
+              text: 'This is the starter list. Add your own words to make practice personal — the starter list can be deleted any time.',
+            })
+          : null,
     ),
 
     el(

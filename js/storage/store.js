@@ -11,6 +11,7 @@
 
 import { readState, writeState } from './db.js';
 import { createEmptyState } from '../core/schema.js';
+import { createStarterDictionary } from '../core/starter-words.js';
 import {
   activeChild,
   addChild as addChildToProfiles,
@@ -134,14 +135,46 @@ export function switchChild(childId) {
   });
 }
 
-/** Create a child with an empty dictionary and make it active. */
-export function createChild({ name, grade = null }) {
+/** Create a child and make it active. `starterWords` seeds the basic list. */
+export function createChild({ name, grade = null, starterWords = false }) {
   return enqueue(async () => {
-    const { state: nextRoot, child } = addChildToProfiles(root, { name, grade });
+    const { state: nextRoot, child } = addChildToProfiles(root, { name, grade, starterWords });
     await writeState(nextRoot);
     publish(nextRoot);
     emit();
     return child;
+  });
+}
+
+/**
+ * Fill an empty active dictionary with the starter words.
+ *
+ * Only used from the empty state, so it refuses to overwrite real words. The
+ * existing backup timestamp is kept: the list change is not a new backup.
+ */
+export function addStarterWords() {
+  return enqueue(async () => {
+    if (!getActiveChild()) throw new Error('Add a child first.');
+
+    const current = getState();
+    if (current.words.length > 0 || current.patterns.length > 0) {
+      throw new Error('This dictionary already has words.');
+    }
+
+    const starter = createStarterDictionary();
+    const dictionary = {
+      ...starter,
+      settings: {
+        ...starter.settings,
+        lastBackupAt: current.settings?.lastBackupAt ?? null,
+      },
+    };
+
+    const nextRoot = setActiveDictionary(root, dictionary);
+    await writeState(nextRoot);
+    publish(nextRoot);
+    emit();
+    return dictionary;
   });
 }
 

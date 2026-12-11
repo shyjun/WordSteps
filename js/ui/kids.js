@@ -137,9 +137,21 @@ async function openAddChild() {
     fields: [
       { name: 'name', label: 'Name', type: 'text', placeholder: 'e.g. Aarav', required: true },
       { name: 'grade', label: 'Grade / class (optional)', type: 'text', placeholder: 'e.g. 1st standard' },
+      {
+        name: 'starterWords',
+        label: 'Add starter words',
+        type: 'checkbox',
+        checked: true,
+        hint: '30 basic words so you can try word and sentence practice right away. Each child gets their own copy, and you can delete the list later.',
+      },
     ],
     confirmLabel: 'Add child',
-    submit: async (values) => createChild({ name: values.name, grade: values.grade }),
+    submit: async (values) =>
+      createChild({
+        name: values.name,
+        grade: values.grade,
+        starterWords: values.starterWords,
+      }),
   });
 
   if (child) window.location.hash = '#/dashboard';

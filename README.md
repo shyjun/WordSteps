@@ -28,6 +28,7 @@ field for anything else you want to remember. The dictionaries never mix.
 
 - Multiple independent profiles on one device, switching instantly
 - Spelling-pattern lists, Names, and Generic words
+- Basic starter words on a new profile, so both kinds of dictation work straight away
 - Practise only the words added recently, such as this week's spelling list
 - Word dictation with the word hidden until you reveal it, and no repeats in an
   exercise
@@ -40,8 +41,16 @@ field for anything else you want to remember. The dictionaries never mix.
 
 ## Status
 
-**v2.4.0** — multiple profiles, each with their own dictionary, patterns and
-practice. Backups contain every profile in one plain JSON file, and older
+**v2.5.0** — new profiles start with **30 basic starter words**, so a fresh
+install can run word and sentence dictation before the parent adds anything.
+The starter list is an ordinary list called **Starter words**: it works with
+word dictation, unlocks 13 of the 17 sentence templates, and can be edited or
+deleted in one action. Every new child gets their own copy by default, and the
+**Add starter words** checkbox can be unticked to start empty. Starter words are
+dated in the past, so they never appear under **Recently learned**.
+
+Multiple profiles each have their own dictionary, patterns and practice.
+Backups contain every profile in one plain JSON file, and older
 single-dictionary backups still import. Sentence dictation recognises everyday
 words automatically, so a plain word list is enough. Word lists can be shown in
 added or alphabetical order, exercise exit buttons require a short
@@ -66,6 +75,7 @@ Release history:
 - [x] Phase 12 — v2.3.0: multi-line word entry in the word list
 - [x] Phase 13 — v2.3.1: bulk entry in the add dialogs, and one name for generic words
 - [x] Phase 14 — v2.4.0: practise only words added in the last few days
+- [x] Phase 15 — v2.5.0: starter words so a new profile can practise immediately
 
 ## Features
 
@@ -87,6 +97,12 @@ Release history:
 Open <https://shyjun.github.io/WordSteps/>. Data is stored in that browser on
 that device, so a different browser or device starts empty until you restore a
 backup.
+
+On a fresh install, choose **Add child** and enter a name. The new profile
+arrives with 30 **starter words**, so **Dictate Words** and **Dictate
+Sentences** both work straight away. Add the child's name from **Add names** to
+unlock the remaining sentence patterns, then add their real word lists whenever
+you are ready.
 
 ### Install it
 
@@ -117,7 +133,8 @@ Open <http://localhost:8080>. Run the tests with `npm test`.
 - The app opens on **Children**. Choose a profile to open its dashboard, or
   choose **Add child** to create a new one.
 - Adding a profile asks for a name and an optional grade or class. The new
-  profile becomes active and starts with an empty dictionary.
+  profile becomes active and starts with **30 basic starter words** unless you
+  untick **Add starter words**.
 - Words, patterns, names, word dictation and sentence practice never mix
   between profiles.
 - The active profile is shown in the header on every screen. Tap it to switch.
@@ -156,6 +173,24 @@ Open <http://localhost:8080>. Run the tests with `npm test`.
   tick marks the current choice. A–Z ignores case and understands numbers, so
   `word 2` comes before `word 10`. The choice is remembered on the device and
   only affects what is displayed.
+
+### Starter words
+
+A new profile starts with a list called **Starter words**: 30 basic words —
+animals, things, food, drinks, actions, describing words and a few sight words —
+so word and sentence dictation work immediately. It is an ordinary list:
+
+- Dictate from **All words** or from the **Starter words** pattern.
+- Add your own words and patterns alongside it; sentence practice uses
+  everything available.
+- Delete the list in one action when the learner has moved on. It only removes
+  that child's copy.
+- Starter words are dated in the past, so **Recently learned** ignores them.
+- Sentence patterns that need a name (for example *“Aarav, come here and
+  play.”*) unlock when you add the child's name from **Add names**.
+- If you untick **Add starter words** while adding a profile, the dictionary
+  starts empty. The dashboard and Dictionary screen also offer **Add starter
+  words** as long as the dictionary is still empty.
 
 ### Importing a text file
 
