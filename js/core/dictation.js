@@ -14,11 +14,16 @@ import { normalizeText } from './util.js';
  * `addedWithinDays` narrows the pool to words whose `createdAt` falls inside
  * that many days before `now`. Words without a usable timestamp are left out,
  * because their age is unknown. `now` is injectable for deterministic tests.
+ *
+ * `recentCount` instead takes the last N words in stored added order. Dates are
+ * ignored, so the latest batch still works weeks after it was entered. For the
+ * whole dictionary this is applied after duplicate spellings are removed, so N
+ * means N different words.
  */
 export function wordsForDictation(
   state,
   patternId = null,
-  { addedWithinDays = null, now = Date.now() } = {},
+  { addedWithinDays = null, recentCount = null, now = Date.now() } = {},
 ) {
   let pool = patternId !== null
     ? state.words.filter((word) => word.patternId === patternId)
@@ -35,15 +40,23 @@ export function wordsForDictation(
     });
   }
 
-  if (patternId !== null) return pool;
+  if (patternId === null) {
+    const seen = new Set();
+    pool = pool.filter((word) => {
+      const key = normalizeText(word.text);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
 
-  const seen = new Set();
-  return pool.filter((word) => {
-    const key = normalizeText(word.text);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  if (recentCount !== null && recentCount !== undefined) {
+    const wanted = Number(recentCount);
+    if (!Number.isInteger(wanted) || wanted <= 0) return [];
+    pool = pool.slice(-wanted);
+  }
+
+  return pool;
 }
 
 /**
@@ -65,7 +78,17 @@ export function pickRandomWords(words, count, rng = Math.random) {
 }
 
 /** Human label for where an exercise's words come from. */
-export function dictationSourceLabel(state, patternId = null, addedWithinDays = null) {
+export function dictationSourceLabel(
+  state,
+  patternId = null,
+  addedWithinDays = null,
+  recentCount = null,
+) {
+  if (recentCount !== null && recentCount !== undefined) {
+    const count = Number(recentCount);
+    if (!Number.isInteger(count) || count <= 0) return 'Latest words';
+    return count === 1 ? 'The last word added' : `The last ${count} words added`;
+  }
   if (addedWithinDays !== null && addedWithinDays !== undefined) {
     const days = Number(addedWithinDays);
     return `Words added in the last ${days === 1 ? 'day' : `${days} days`}`;

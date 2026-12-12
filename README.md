@@ -29,7 +29,7 @@ field for anything else you want to remember. The dictionaries never mix.
 - Multiple independent profiles on one device, switching instantly
 - Spelling-pattern lists, Names, and Generic words
 - Basic starter words on a new profile, so both kinds of dictation work straight away
-- Practise only the words added recently, such as this week's spelling list
+- Practise only recent words, by date or by the number of words added
 - Word dictation with the word hidden until you reveal it, and no repeats in an
   exercise
 - Sentence dictation composed from the learner's own words, with safe grammar
@@ -41,13 +41,21 @@ field for anything else you want to remember. The dictionaries never mix.
 
 ## Status
 
+**v2.6.0** — **Recently learned** word dictation can be measured two ways:
+by date, as before, or by **the latest N words you added** (20 by default).
+The latest-words option ignores dates, so a spelling batch entered weeks ago
+still works without adding anything new. It counts distinct spellings across
+the whole dictionary and uses stored added order.
+
 **v2.5.0** — new profiles start with **30 basic starter words**, so a fresh
 install can run word and sentence dictation before the parent adds anything.
 The starter list is an ordinary list called **Starter words**: it works with
 word dictation, unlocks 13 of the 17 sentence templates, and can be edited or
 deleted in one action. Every new child gets their own copy by default, and the
 **Add starter words** checkbox can be unticked to start empty. Starter words are
-dated in the past, so they never appear under **Recently learned**.
+dated in the past, so the by-date form of **Recently learned** ignores them; the
+by-number form reaches them only if you ask for more words than have been added
+since.
 
 Multiple profiles each have their own dictionary, patterns and practice.
 Backups contain every profile in one plain JSON file, and older
@@ -57,7 +65,8 @@ added or alphabetical order, exercise exit buttons require a short
 press-and-hold, and word dictation starts from **All words** by default.
 Words can be typed or pasted in bulk, one per line, on every screen that adds
 words — including the **Add generic words** and **Add names** dialogs. Word
-dictation can also be limited to words added in the last few days.
+dictation can also be limited to recent words, either by date or by how many
+words were added last.
 
 Release history:
 
@@ -76,6 +85,7 @@ Release history:
 - [x] Phase 13 — v2.3.1: bulk entry in the add dialogs, and one name for generic words
 - [x] Phase 14 — v2.4.0: practise only words added in the last few days
 - [x] Phase 15 — v2.5.0: starter words so a new profile can practise immediately
+- [x] Phase 16 — v2.6.0: recent words by date or by how many were added
 
 ## Features
 
@@ -85,7 +95,7 @@ Release history:
 | Dictionary | Spelling-pattern lists (`ck`, `th`, …), Names, and Generic words. A generic word can optionally belong to a pattern. |
 | Word order | Show any list in added order (the teaching order) or A–Z. Display only — storage and dictation are unaffected. |
 | Add words | Type or paste a list straight into the word box, one word per line or comma-separated, or import a `.txt` file. The **Add generic words** and **Add names** dialogs accept a list too. Duplicates are skipped and reported. |
-| Dictate Words | All words is the default; switch to a pattern, or limit the exercise to words added in the last N days. Choose how many words, then step through them with reveal, next and previous. |
+| Dictate Words | All words is the default; switch to a pattern, or limit the exercise to recent words by date or by the latest N words added. Choose how many words, then step through them with reveal, next and previous. |
 | Dictate Sentences | Sentences composed from the learner's known words using safe grammar and compatibility rules. |
 | Backup / Restore | Export every profile to `wordsteps-backup.json`; merge a file back in, with a report of anything skipped. |
 | Offline | A service worker precaches the whole app; IndexedDB holds the data. |
@@ -185,7 +195,9 @@ so word and sentence dictation work immediately. It is an ordinary list:
   everything available.
 - Delete the list in one action when the learner has moved on. It only removes
   that child's copy.
-- Starter words are dated in the past, so **Recently learned** ignores them.
+- Starter words are dated in the past, so the by-date form of **Recently
+  learned** ignores them. The by-number form counts back from the newest words,
+  so it reaches them only if you ask for more words than have been added since.
 - Sentence patterns that need a name (for example *“Aarav, come here and
   play.”*) unlock when you add the child's name from **Add names**.
 - If you untick **Add starter words** while adding a profile, the dictionary
@@ -205,11 +217,16 @@ vocabulary and work with both word and sentence dictation immediately.
 - **All words** is selected by default. Switch to **A spelling pattern** if you
   want to drill one group, such as `ck`. Then choose how many words to practise;
   ask for more than exist and the exercise uses everything available.
-- **Recently learned** limits the pool to words added within a number of days
-  (7 by default). It ignores spelling patterns, so it is the quick way to test
-  this week's words. Words saved before dates were recorded, or imported
-  without a date, stay available under **All words** but cannot appear in this
-  mode.
+- **Recently learned** limits the pool in one of two ways:
+  - **Added in the last** a number of days (7 by default). It ignores spelling
+    patterns, so it is the quick way to test this week's words. Words saved
+    before dates were recorded, or imported without a date, stay available
+    under **All words** but cannot appear in this form.
+  - **The latest** a number of words (20 by default). This ignores dates and
+    takes the most recently added words in stored order, so a batch entered
+    weeks ago still works. It counts distinct spellings across the whole
+    dictionary, including names and Generic words. If the number is larger than
+    the dictionary, everything available is used.
 - Each word appears at most once per exercise and the order is randomised. In
   **All words**, a spelling that exists in two patterns is practised once.
 - The word starts hidden because the learner can see the screen. Tap **Reveal

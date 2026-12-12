@@ -171,3 +171,43 @@ test('the recent label reads naturally for one day and many days', () => {
   assert.equal(dictationSourceLabel({}, null, 1), 'Words added in the last day');
   assert.equal(dictationSourceLabel({ patterns: [] }, null, null), 'All words');
 });
+
+test('recent-count mode takes the last N words in stored added order', () => {
+  const { state } = sampleState();
+  const texts = wordsForDictation(state, null, { recentCount: 3 }).map((word) => word.text);
+
+  assert.deepEqual(texts, ['cat', 'bat', 'Ezio']);
+});
+
+test('recent-count mode ignores dates, so an older batch still works', () => {
+  const texts = wordsForDictation(datedState(), null, { recentCount: 3 }).map((word) => word.text);
+
+  // "old" is 40 days old, "unknown" has no timestamp and "broken" is invalid:
+  // all three are the last words entered, so all three belong in this mode.
+  assert.deepEqual(texts, ['old', 'unknown', 'broken']);
+});
+
+test('recent-count is capped by the dictionary and counts spellings once', () => {
+  const { state } = sampleState();
+  const all = wordsForDictation(state, null);
+  const texts = wordsForDictation(state, null, { recentCount: 99 }).map((word) => word.text);
+
+  assert.equal(all.length, 7);
+  assert.deepEqual(texts, all.map((word) => word.text));
+  assert.equal(texts.filter((text) => text.toLowerCase() === 'duck').length, 1);
+});
+
+test('an invalid recent count yields no words', () => {
+  const { state } = sampleState();
+
+  assert.deepEqual(wordsForDictation(state, null, { recentCount: 0 }), []);
+  assert.deepEqual(wordsForDictation(state, null, { recentCount: -5 }), []);
+  assert.deepEqual(wordsForDictation(state, null, { recentCount: Number.NaN }), []);
+  assert.deepEqual(wordsForDictation(state, null, { recentCount: 1.5 }), []);
+});
+
+test('the recent-count label reads naturally for one and many words', () => {
+  assert.equal(dictationSourceLabel({}, null, null, 20), 'The last 20 words added');
+  assert.equal(dictationSourceLabel({}, null, null, 1), 'The last word added');
+  assert.equal(dictationSourceLabel({ patterns: [] }, null, null, null), 'All words');
+});
